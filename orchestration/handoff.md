@@ -5,7 +5,7 @@ Printed into each new session by `.claude/hooks/session-start.mjs`. Keep it
 under 40 lines; detail belongs in [backlog.md](backlog.md) and [log.md](log.md).
 
 **Updated:** 2026-12-01, cycle 4 in progress
-**Branch:** `orchestration/bootstrap` (nothing pushed; `main` untouched)
+**Branch:** `orchestration/bootstrap`, pushed to `origin` after each accepted package; `main` untouched
 
 ## Last verified state
 

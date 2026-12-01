@@ -56,7 +56,8 @@ The milestone order and the questions that still need the owner's decision are k
 | Production bundle (`vite build`) | builds |
 | Lint (`npm run lint`, ESLint 9 flat config) | passes, 0 problems. Enforces JS and TypeScript recommended rules, the two classic react-hooks rules, and the [ADR-0001](adr/0001-simulation-is-plain-typescript-independent-of-react-and-rendering.md) import boundary for `src/game/` (one exempt test file). The React Compiler purity rules are not adopted. |
 | Browser / GPU play-test | Playwright against the dev server, 2026-12-01: new campaign starts, WebGL 2 battlefield draws, Ctrl+S saves, wheel zoom and arrow-key pan work, no console errors. No long play-test. Earlier interface checks at 1280×1024 and 1920×1080 are in [UI verification](ui/README.md#verification). On 2026-12-01 the fixed-step loop was checked in a real browser on a 120 Hz display: drawn positions changed on every frame while the engine moved on 32 of 180 of them, pause froze the picture and resume carried it on with no backward jump, and a save wrote schema 12 with load restoring the same seed, clock and unit count. |
-| CI, git remote, releases, licence | none |
+| Git remote | `origin` on GitHub; the working branch is pushed there |
+| CI, releases, licence | none |
 
 Most build notes in the changelog say the official test run and production build
 could not be performed at the time. As of this date all of the above run locally.
@@ -160,7 +161,7 @@ Also outstanding:
   invariants and liveness; it does not judge balance.
 - A browser smoke test that at least creates the WebGL 2 context and draws a
   frame.
-- CI, a git remote and a chosen licence.
+- CI and a chosen licence.
 - Adopting the React Compiler purity rules of `eslint-plugin-react-hooks` (not yet enabled: about 45 findings, mostly ref access during render in `App.tsx` and `World.tsx`).
 - Upgrading Vitest to a major version that clears the `npm audit` advisories listed under known issues.
 - Continue splitting `engine.ts` (economy, AI, pathfinding, campaign and

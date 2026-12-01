@@ -110,8 +110,10 @@ Run `/orchestrate` to execute this. One cycle:
   for reports, read diffs by hunk, and use `context-manager` or an `Explore`
   agent for broad reading.
 - **Git.** Work on a branch, never on `main`. One commit per accepted package,
-  message `WP-NNN: <title>`. Never push, merge to `main`, or rewrite history
-  without the human.
+  message `WP-NNN: <title>`. Push the working branch to `origin` after each
+  accepted package, so the remote stays current (owner's instruction,
+  2026-12-01). Push only committed, accepted work. Never merge to `main`, open
+  or merge a pull request, or rewrite history without the human.
 - **Ask the human only** for a consequential design decision the docs do not
   settle, an irreversible or destructive operation, credentials or purchases, an
   architectural change beyond the roadmap, or a blocker no agent can clear.

@@ -162,7 +162,7 @@ Not scheduled until answered.
 |---|---|---|
 | D1 | Is an engineer capturing the enemy HQ meant to win instantly? | Roadmap records it as undecided |
 | D2 | Carrier air operations and submarine stealth: build them, or correct the flavour text? | Scope call; assumed "build" under the GA roster target unless told otherwise |
-| D3 | Which licence? Create a git remote and CI? | Needs the owner's choice, an account and permissions |
+| D3 | Which licence? Set up CI? (A remote exists: `origin` on GitHub; the working branch is pushed there on the owner's instruction of 2026-12-01.) Merge the working branch to `main`, by pull request or directly? | Needs the owner's choice and permissions |
 | D4 | Faction asymmetry and a campaign mission framework: in GA or after? | Scope call. Multiplayer is out of the GA target as stated |
 | D6 | Generated cities: can units enter or garrison buildings? May the computer opponent order attacks on buildings? Do cities have value beyond cover and sight lines (capture, supply, score)? | The WP-043 design assumes no, yes by explicit order only, and no. Each "yes" adds saved state and rules |
 | D7 | Art: realistic 2020+ military models were not found under safe free licences (WP-042), so the roster must be built. Are AI-generated models acceptable, and is a GPU or hosted account available for them? Is a stylised look acceptable where realistic models cannot be had? (Blender: installed by the owner 2026-12-01, version 5.3.0, headless export verified — see the brief.) | Accounts and the visual bar are the owner's. Until answered: CC0 and CC-BY sources, and models built by Blender scripts or written as glTF |
