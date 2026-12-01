@@ -1,0 +1,77 @@
+# Acceptance log
+
+Append-only. One entry per accepted work package with the evidence for each
+gate, and one entry per framework lesson. The orchestrator is the only writer.
+
+## Accepted packages
+
+### WP-001 — Lint and a single `npm run check` gate — accepted 2026-12-01
+
+- **Implemented by** build-engineer (via fallback). Reported `partial` honestly: lint red on 61 findings in existing source.
+- **Orchestrator decisions:** narrowed react-hooks to the two classic rules (45 React Compiler findings became WP-016); source violations fixed in WP-008 and WP-002-R1, none suppressed.
+- **Code review (code-reviewer): fail → remediated.** Major: the ADR-0001 boundary missed dynamic `import()` and inline import types. Minors: glob skipped `.mts`, the exemption also allowed React, suppression comments were honoured. The reviewer supplied a verified fix; the orchestrator applied it directly (config only, cheaper than a delegation) and added `noInlineConfig` and `--max-warnings 0`.
+- **Evidence:** 11 probes by the orchestrator — dynamic/type/static imports of `ui/` and `react` from `src/game/` all flagged, `.mts` flagged, React in the exempt file flagged, a disable comment does not silence the rule; the exempt UI import, React in `src/ui/`, and local `./combat`, `./guide`, `./reactive` are clean. `npm run check` exit 0.
+- **Security:** 115 packages added, none with install scripts (reviewer). `npm audit`: 3 advisories, all in the pre-existing Vitest 3 chain → WP-017.
+
+### WP-002 — Production orders never fail silently — accepted 2026-12-01
+
+- **Implemented by** game-developer (via fallback), test-first; remediation WP-002-R1 by game-developer.
+- **Functional gate (qa-expert): behaviour pass, tests fail → remediated.** Eight scenarios probed in a real engine, all correct (exact-once refunds, mixed queue, enemy-owned producer, completion-step loss, sandbox, pause, victory). Major: vehicle and naval had no test that failed without the fix.
+- **Code review (code-reviewer): pass-with-notes**, then **pass-with-notes** on R1. Confirmed the test gap by mutation (13 of 14 passed with a wrong mapping). Found a regression: a save with a non-unit in `buildQueue` threw on every step — fixed in R1. Differential run of 50 saves through old and new `restore`: 37 identical including all 22 legacy saves; 8 intended drops; 5 saves with a non-array or null-holding `buildQueue` are now rejected whole.
+- **R1 evidence:** tests 14 → 23; mutation run 5 failed / 18 passed, restored 23 passed; `engine.ts` lint clean.
+- **Open minors carried into WP-003a** (it rewrites `restore`): tolerate a non-array `buildQueue` instead of rejecting the save; validate `remaining`/`total`; make `SavedGame` honest about optional actor fields.
+- **Performance gate:** not measured — no benchmark exists until WP-005. The change adds one `actors.find` per step while the queue is non-empty.
+- **Follow-ups filed:** WP-018, WP-019, WP-025.
+
+### WP-008 — Lint-clean source outside the engine — accepted 2026-12-01
+
+- **Implemented by** game-developer.
+- **Code review (code-reviewer): pass, no findings.** Traced every `useCallback` dependency; confirmed exactly one test deleted (the test of the removed `armorAspectMultiplier`) and no assertion weakened.
+- **Browser gate (orchestrator, Playwright, dev server):** over ~7 s of per-frame re-rendering, WebGL programs created 2 / deleted 1 and wheel listeners added 2 / removed 1 (the development double-mount), then zero further creations in a 3 s window with 50,760 draw calls; Ctrl+S wrote a version-11 save and showed the notice; wheel zoom and arrow pan worked; no console errors.
+- **Left for a decision:** `platformModelScale` is used only by a test; the harvester weapon profile is displayed on the unit card but never fired. Both stay listed in the roadmap.
+
+### Cycle 1 gate — 2026-12-01
+
+`npm run check`: `eslint . --max-warnings 0` clean; 140 tests in 29 files pass (118 at baseline; +23 production, −1 dead-code test); `tsc -b` and `vite build` pass. Docs by documentation-engineer; roadmap, changelog, testing, module map, economy and README updated.
+
+### WP-003-D — ADR-0021 design — accepted as a design 2026-12-01
+
+- **By** architect-reviewer (via fallback). ADR-0021 written as `Proposed`; it becomes `Accepted` when WP-003a and WP-003b land.
+- **Orchestrator decisions on its open points:** 50 ms step accepted; the live loop is not switched without render interpolation (WP-003a / WP-003b split). Its step-cost measurements moved WP-005 and the new WP-027 ahead of the long-battle harness.
+
+## Framework notes
+
+Lessons about the orchestration itself: bad assignments, contract defects,
+missing gates, wasted context. Each note names what changed as a result.
+
+- **2026-12-01 — Project agents not loadable in the bootstrap session.**
+  `Agent` with `subagent_type: code-reviewer` returned "not found" although the
+  profile exists. Change: added the profile-by-reference fallback to
+  [registry.md](registry.md#invoking-an-agent).
+- **2026-12-01 — `context-manager.md` duplicated `visual-asset-generator.md`.**
+  Change: rewritten as a read-only context-pack agent.
+- **2026-12-01 — Project agents became loadable about ten minutes into the
+  session.** WP-001, WP-002 and the WP-003 design ran through the fallback;
+  every later delegation used the native agent types. The fallback stays in the
+  registry for sessions where the profiles have just changed.
+- **2026-12-01 — WP-002's contract let tests pass that never reached the new
+  code.** Four "refusal" tests were satisfied by a pre-existing check; a mutated
+  mapping still passed 13 of 14 tests. Both reviewers caught it, but rated it
+  differently (major vs minor). Change: `protocol.md` now requires a mutation
+  run from the implementer and fixes the severity as major.
+- **2026-12-01 — A reviewer was reading `engine.ts` while it could have been
+  handed to the next package.** Change: `backlog.md` states that a lock stays
+  held through review.
+- **2026-12-01 — The lint plugin's recommended set carried 45 React Compiler
+  findings unrelated to the gate's purpose.** Change: the gate enforces the two
+  classic hook rules; the rest is WP-016 rather than a silent exclusion.
+- **2026-12-01 — A lint gate that honours suppression comments is not a gate.**
+  The reviewer silenced the boundary rule with one comment. Change:
+  `noInlineConfig` and `--max-warnings 0`.
+- **2026-12-01 — The design pass for WP-003 took about 17 minutes and 190k
+  tokens on the inherited model**, by far the most expensive delegation of the
+  cycle. It also produced the cycle's most valuable findings (20 Hz motion, step
+  cost). Change: none to routing; design packages are launched in the
+  background at the start of a cycle, as this one was, so they never block.
+- **2026-12-01 — Haiku handled WP-001 and the docs pass correctly**, including
+  reporting an honest `partial`. No change to model assignments.
