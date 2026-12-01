@@ -51,6 +51,8 @@ Find your question; the link is the one place that answers it.
 - [adr/0020](adr/0020-sandbox-mode-with-seeded-terrain-layouts.md) — sandbox mode with seeded terrain layouts.
 - [adr/0021](adr/0021-the-simulation-advances-in-fixed-50-ms-steps-with-a-saved-seeded-random-stream.md) — the simulation advances in fixed 50 ms steps with a seeded random stream saved in the game state.
 - [adr/0022](adr/0022-the-battlefield-is-drawn-from-interpolated-poses-of-one-presented-scene.md) — the battlefield is drawn from poses interpolated between simulation steps, from one presented scene shared by the renderer and picking.
+- [adr/0023](adr/0023-the-renderer-is-a-hand-written-3d-engine-a-pure-frame-plan-executed-by-a-thin-webgl2-layer.md) — the renderer is a hand-written 3D engine: a pure frame plan executed by a thin WebGL 2 layer.
+- [adr/0024](adr/0024-models-are-gltf-2-0-binaries-from-licence-cleared-sources-or-project-scripts-each-listed-in-a-checked-manifest.md) — models are glTF 2.0 binaries from licence-cleared sources or project scripts, each listed in a checked manifest.
 
 ### Game design — what the game asks of the player
 

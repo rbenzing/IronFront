@@ -117,7 +117,7 @@ decomposed from the briefs.
 | WP-041 | Design: the hand-written 3D engine — camera, terrain, model loading, materials and lighting, culling, picking — as an incremental migration from today's renderer, with budgets and an ordered package list. Brief: [briefs/WP-041.md](briefs/WP-041.md) | architect-reviewer | — | — | accepted |
 | WP-042 | Research: where free, licence-cleared models and textures come from, what the licences require, and which modelling and conversion steps agents can run headlessly. Brief: [briefs/WP-042.md](briefs/WP-042.md). Reported `partial`: policy is settled, per-asset licences and counts are verified when each asset is sourced | research-analyst | — | — | accepted |
 | WP-043 | Design: cities generated into the landscape — seeded generation, representation, destruction, pathing, save impact, cost at scale. Brief: [briefs/WP-043.md](briefs/WP-043.md); architecture check pending with WP-041 | game-developer | — | — | review |
-| WP-044 | Record the decisions: ADR-0023 (hand-written 3D engine) and ADR-0024 (loaded models, superseding ADR-0005 when the first ships), both Proposed; roadmap outstanding work | documentation-engineer | DOCS | WP-041, WP-042 | in-progress |
+| WP-044 | Record the decisions: ADR-0023 (hand-written 3D engine) and ADR-0024 (loaded models, superseding ADR-0005 when the first ships), both Proposed; roadmap outstanding work | documentation-engineer | DOCS | WP-041, WP-042 | accepted |
 
 ### M6 Visual fidelity — the engine
 

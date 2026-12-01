@@ -100,6 +100,14 @@ gate, and one entry per framework lesson. The orchestrator is the only writer.
 - **By** architect-reviewer (via fallback). ADR-0021 written as `Proposed`; it becomes `Accepted` when WP-003a and WP-003b land.
 - **Orchestrator decisions on its open points:** 50 ms step accepted; the live loop is not switched without render interpolation (WP-003a / WP-003b split). Its step-cost measurements moved WP-005 and the new WP-027 ahead of the long-battle harness.
 
+### Owner decisions P1–P3 and the designs they opened — 2026-12-01
+
+- **Owner:** hand-written 3D engine; free and agent-built models; cities generated into the landscape, explorable and destructible. Blender 5.3 installed by the owner; headless glTF export verified by the orchestrator (a scripted cube, 1,728 bytes).
+- **WP-041 — 3D engine design — accepted as a design.** architect-reviewer, read-only. Brief `briefs/WP-041.md`. Its budgets are proposals; its scene counts (102 instanced draws per pass, 2,638 actor triangles in the opening scene) were measured by its own scripts and become WP-046's acceptance numbers, where they are re-measured.
+- **WP-042 — art sourcing research — accepted as research, reported `partial`.** research-analyst. Licence pages read for Poly Haven, ambientCG, Kenney, Quaternius, the Sketchfab store licences, glTF Transform, the Khronos validator; model counts, triangle counts and per-model licences not verified. Finding: no safely licensed free realistic 2020+ hardware. Policy in `briefs/WP-042.md`.
+- **WP-043 — generated cities design — in review.** game-developer, read-only, nothing measured. Brief `briefs/WP-043.md`; architecture check requested from architect-reviewer.
+- **WP-044 — ADR-0023 and ADR-0024 (both Proposed), roadmap engine list — accepted.** documentation-engineer. Orchestrator read both records and the roadmap section against the briefs; no existing ADR file changed (`git status docs`: three modified index/roadmap files, two new records). Orchestrator corrected ADR-0024 items 6 and 7 to match what WP-048 builds (`public/models/`, manifest in `assets/`, the project's parser as the format check rather than an external validator).
+
 ## Framework notes
 
 Lessons about the orchestration itself: bad assignments, contract defects,
