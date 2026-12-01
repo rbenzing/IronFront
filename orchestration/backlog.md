@@ -114,10 +114,34 @@ decomposed from the briefs.
 
 | ID | Title | Agent | Locks | Deps | State |
 |---|---|---|---|---|---|
-| WP-041 | Design: the hand-written 3D engine — camera, terrain, model loading, materials and lighting, culling, picking — as an incremental migration from today's renderer, with budgets and an ordered package list | architect-reviewer | — | — | in-progress |
+| WP-041 | Design: the hand-written 3D engine — camera, terrain, model loading, materials and lighting, culling, picking — as an incremental migration from today's renderer, with budgets and an ordered package list. Brief: [briefs/WP-041.md](briefs/WP-041.md) | architect-reviewer | — | — | accepted |
 | WP-042 | Research: where free, licence-cleared models and textures come from, what the licences require, and which modelling and conversion steps agents can run headlessly. Brief: [briefs/WP-042.md](briefs/WP-042.md). Reported `partial`: policy is settled, per-asset licences and counts are verified when each asset is sourced | research-analyst | — | — | accepted |
 | WP-043 | Design: cities generated into the landscape — seeded generation, representation, destruction, pathing, save impact, cost at scale. Brief: [briefs/WP-043.md](briefs/WP-043.md); architecture check pending with WP-041 | game-developer | — | — | review |
-| WP-044 | Record the decisions: ADR-0023 (hand-written 3D engine) and ADR-0024 (loaded models, superseding ADR-0005); roadmap and architecture pages | documentation-engineer | DOCS | WP-041, WP-042 | blocked |
+| WP-044 | Record the decisions: ADR-0023 (hand-written 3D engine) and ADR-0024 (loaded models, superseding ADR-0005 when the first ships), both Proposed; roadmap outstanding work | documentation-engineer | DOCS | WP-041, WP-042 | in-progress |
+
+### M6 Visual fidelity — the engine
+
+From [briefs/WP-041.md](briefs/WP-041.md) (its E numbers in brackets). New
+code goes in `src/render/`; lint forbids `src/game/` importing it and forbids
+it importing `src/ui/` or React. After WP-046, packages on disjoint
+`src/render/` files can run in parallel.
+
+| ID | Title | Agent | Locks | Deps | State |
+|---|---|---|---|---|---|
+| WP-045 | [E1] The projection is one matrix shared by the shader, `projectPoint` and picking; no visible change | game-developer | RENDER, `Camera.ts`, `MeshPicking.ts` | — | in-progress |
+| WP-046 | [E2] Pure frame plan, GL executor, draw and triangle counters with budget tests; no visible change | game-developer | RENDER | WP-045 | blocked |
+| WP-047 | [E3] Perspective orbit camera with ray-based selection, placement and picking (architecture gate; camera ADR) | game-developer | RENDER, `Camera.ts`, `World.tsx`, `MeshPicking.ts`, `MeshLOD.ts` | WP-046 | blocked |
+| WP-048 | [E5] Asset pipeline: hand-written GLB parser, asset manifest with licence and budget checks in the gate, `npm run assets` building a first Blender-scripted model | tooling-engineer | PKG, new `src/render/glb*`, `assets/`, `tools/` | WP-042 | in-progress |
+| WP-049 | [E6] Loaded models drawn and picked: node hierarchy, matrix instances, ray picking; one tank, procedural fallback elsewhere | game-developer | RENDER, `MeshPicking.ts` | WP-047, WP-048 | blocked |
+| WP-050 | [E7] Textured materials, tone mapping, water | game-developer | RENDER | WP-023, WP-049 | blocked |
+| WP-051 | [E8] Cascaded shadows | game-developer | `Shadow.ts`, RENDER | WP-047 | blocked |
+| WP-052 | [E10] Billboard particles, decals, wrecks | game-developer | RENDER | WP-049 | blocked |
+| WP-053 | [E11] Props per chunk: vegetation, city buildings | game-developer | RENDER | WP-049, WP-043 | blocked |
+| WP-054 | [E12] Skinned infantry | game-developer | RENDER | WP-049 | blocked |
+| WP-055 | [E13] Roster conversion by domain; delete the procedural kinds it replaces | game-developer | `assets/`, `EquipmentMeshes.ts` | WP-050 | blocked |
+
+WP-023 is the design's E4 (chunked terrain on a height source, after WP-047)
+and WP-014 its E9 (fog texture).
 
 ## Decided by the owner
 
@@ -139,4 +163,5 @@ Not scheduled until answered.
 | D4 | Faction asymmetry and a campaign mission framework: in GA or after? | Scope call. Multiplayer is out of the GA target as stated |
 | D6 | Generated cities: can units enter or garrison buildings? May the computer opponent order attacks on buildings? Do cities have value beyond cover and sight lines (capture, supply, score)? | The WP-043 design assumes no, yes by explicit order only, and no. Each "yes" adds saved state and rules |
 | D7 | Art: realistic 2020+ military models were not found under safe free licences (WP-042), so the roster must be built. Are AI-generated models acceptable, and is a GPU or hosted account available for them? Is a stylised look acceptable where realistic models cannot be had? (Blender: installed by the owner 2026-12-01, version 5.3.0, headless export verified — see the brief.) | Accounts and the visual bar are the owner's. Until answered: CC0 and CC-BY sources, and models built by Blender scripts or written as glTF |
+| D8 | 3D engine budgets: what minimum hardware, resolution and frame rate must the game hold? May infantry stay rigid-part figures at GA? Is touch or mobile in scope? | The WP-041 design assumes 1080p at 60 frames a second on a desktop GPU, rigid infantry until rigged models exist, and desktop only |
 | D5 | Enemy starting credits were raised to match the player's (WP-032) so the opponent can function. Keep parity, or replace with difficulty levels? | Balance choice made to fix a defect; the owner may prefer another rule |

@@ -15,12 +15,23 @@ const simulationBoundary = {
   patterns: [
     ...reactBoundary.patterns,
     { group: ['**/ui', '**/ui/**', 'ui', 'ui/**'], message: 'ADR-0001: src/game/ must not import from src/ui/.' },
+    { group: ['**/render', '**/render/**', 'render', 'render/**'], message: 'ADR-0001: src/game/ must not import from src/render/.' },
+  ],
+};
+// The 3D engine (src/render/) reads src/game/ and is used by src/ui/; it
+// imports neither the shell nor React.
+const engineBoundary = {
+  paths: reactBoundary.paths,
+  patterns: [
+    { group: ['react/*', 'react-dom/*'], message: 'src/render/ must not depend on React.' },
+    { group: ['**/ui', '**/ui/**', 'ui', 'ui/**'], message: 'src/render/ must not import from src/ui/; the shell imports the engine, not the reverse.' },
   ],
 };
 // The same boundary for the forms `no-restricted-imports` does not see:
 // dynamic `import()` and inline `import('...')` types. `/` is "/".
 const reactSource = '^(react|react-dom)(\\u002F|$)';
-const uiSource = '(^|\\u002F)ui(\\u002F|$)';
+const uiSource = '(^|\\u002F)(ui|render)(\\u002F|$)';
+const shellSource = '(^|\\u002F)ui(\\u002F|$)';
 const dynamicBoundary = (source) => [
   { selector: `ImportExpression[source.value=/${source}/i]`, message: 'ADR-0001: src/game/ must not import React or src/ui/, dynamically either.' },
   { selector: `TSImportType Literal[value=/${source}/i]`, message: 'ADR-0001: src/game/ must not reference React or src/ui/ types.' },
@@ -69,6 +80,13 @@ export default tseslint.config(
         { name: 'performance', message: 'ADR-0021: no wall-clock time in src/game/; time is the saved tick.' },
         { name: 'crypto', message: 'ADR-0021: no unseeded randomness in src/game/; draw from the seeded stream in engine.ts.' },
       ],
+    },
+  },
+  {
+    files: ['src/render/**'],
+    rules: {
+      'no-restricted-imports': ['error', engineBoundary],
+      'no-restricted-syntax': ['error', ...dynamicBoundary(`${reactSource}|${shellSource}`)],
     },
   },
   {

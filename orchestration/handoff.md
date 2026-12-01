@@ -9,42 +9,37 @@ under 40 lines; detail belongs in [backlog.md](backlog.md) and [log.md](log.md).
 
 ## Last verified state
 
-- `npm run check` exit 0: lint clean; fast suite 249 tests in 35 files (~10 s);
-  long battle 66 tests (~75–100 s, the stuck-unit invariant expected-failing
-  in three configurations); strict build.
+- Last full `npm run check` exit 0 was at commit 13a124f (WP-032): fast suite
+  249 tests in 35 files, long battle 66 tests, strict build.
 - Accepted and committed: WP-001, 002, 008, 003a, 003b, 004, 005, 027, 032;
-  ADR-0021 and ADR-0022. Working tree was clean before WP-033 started.
-- Benchmarks and budgets: [performance.md](performance.md).
+  designs WP-041 (3D engine) and WP-042 (art sourcing). Briefs in `briefs/`.
+- Owner decisions P1–P3 answered; Blender 5.3 installed and verified headless.
 
-## In flight
+## In flight — the tree is NOT quiet; several agents share it
 
-- WP-033 (stuck units) — game-developer holds `ENGINE`. It may change golden
-  hashes in `determinism.test.ts` on purpose and should turn the `stuck`
-  expected-failures in `longBattle.test.ts` into normal tests. If the session
-  ended first: `git status`, read the diff against the contract's acceptance
-  list in `log.md`'s format, re-run `npm run check` and `npm run bench`.
+| Package | Agent | Touches |
+|---|---|---|
+| WP-033 stuck units | game-developer | `src/game/engine.ts`, `longBattle.test.ts`, `determinism.test.ts`, new `movement.test.ts` |
+| WP-045 projection as one matrix | game-developer | `src/ui/MeshWorld.ts`, `Camera.ts`, `MeshPicking.ts`, new `src/render/math.ts` |
+| WP-048 asset pipeline | tooling-engineer | new `src/render/glb*`, `assets/`, `tools/assets/`, `public/models/`, one `package.json` script |
+| WP-044 ADR-0023, ADR-0024 | documentation-engineer | `docs/adr/`, roadmap "Rendering and presentation" |
+| WP-043 architecture check | architect-reviewer | read-only |
 
-- WP-041 (3D engine design, architect-reviewer), WP-042 (art sourcing
-  research, research-analyst), WP-043 (generated cities design,
-  game-developer) — read-only design passes, no locks. Each returns a report;
-  turn each into `briefs/WP-NNN.md`, then decompose implementation packages
-  into the backlog. If the session ended first, re-run them: nothing is on disk.
+If the session ended first: `git status`, sort the changes by the table above,
+and judge each against its contract (acceptance lists are in the backlog titles
+and the briefs). Nothing in flight is accepted.
 
 ## Next action
 
-1. Accept WP-033: full gate, bench re-measure, qa-expert against the long
-   battle (economy must no longer stall), code-reviewer on the movement rule,
-   docs, commit.
-2. Then on `ENGINE`, in order: WP-034 (re-pathing cliff), WP-028 (credits lost
-   saving mid-placement). After those WP-013 (split `engine.ts`) is safe.
-3. When WP-041 and WP-042 report: WP-044 (ADR-0023, ADR-0024 superseding
-   ADR-0005), then the first 3D-engine package. M2's render packages wait for it.
-4. `ready`, but they change `node_modules`, so run them alone: WP-012 (browser
-   smoke test), WP-017 (Vitest upgrade for the audit advisories).
+1. Accept each package as it reports: diff against contract, independent
+   review, then one full `npm run check` when the tree is quiet. WP-045 also
+   needs a browser comparison against a `git worktree` of the previous commit.
+2. Then: WP-046 (frame plan), WP-034 (re-pathing cliff), WP-028, WP-013.
+3. `ready` but they change `node_modules`, run alone: WP-012, WP-017.
+4. Five packages accepted since the last retrospective is due: have
+   `knowledge-synthesizer` review `log.md`.
 
-## Owner decisions
+## Open questions for the owner
 
-P1–P3 answered 2026-12-01 (hand-written 3D engine on WebGL 2; free and
-agent-built models; cities generated, explorable, destructible) — see "Decided
-by the owner" in [backlog.md](backlog.md), including how each was read.
-Still open: D1–D5.
+D1–D8 in "Needs a human decision" in [backlog.md](backlog.md). None blocks
+current work.
