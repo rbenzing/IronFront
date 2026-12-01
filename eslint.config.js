@@ -26,6 +26,14 @@ const dynamicBoundary = (source) => [
   { selector: `TSImportType Literal[value=/${source}/i]`, message: 'ADR-0001: src/game/ must not reference React or src/ui/ types.' },
 ];
 
+// ADR-0021: the banned globals reached through a global object alias.
+const globalAlias = '/^(globalThis|window|self)$/';
+const globalAliasBans = [
+  { selector: `MemberExpression[object.object.name=${globalAlias}][object.property.name='Math'][property.name='random']`, message: 'ADR-0021: no Math.random in src/game/, through a global alias either.' },
+  { selector: `MemberExpression[object.name=${globalAlias}][property.name=/^(Date|performance)$/]`, message: 'ADR-0021: no wall-clock time in src/game/, through a global alias either.' },
+  { selector: `MemberExpression[object.name=${globalAlias}][property.name='crypto']`, message: 'ADR-0021: no unseeded randomness in src/game/, through a global alias either.' },
+];
+
 export default tseslint.config(
   { ignores: ['dist/', 'node_modules/'] },
   // Suppression comments are not honoured: fix the code or change this file.
@@ -53,7 +61,14 @@ export default tseslint.config(
     files: ['src/game/**'],
     rules: {
       'no-restricted-imports': ['error', simulationBoundary],
-      'no-restricted-syntax': ['error', ...dynamicBoundary(`${reactSource}|${uiSource}`)],
+      'no-restricted-syntax': ['error', ...dynamicBoundary(`${reactSource}|${uiSource}`), ...globalAliasBans],
+      // ADR-0021: the simulation is reproducible from saved state.
+      'no-restricted-properties': ['error', { object: 'Math', property: 'random', message: 'ADR-0021: no Math.random in src/game/; draw from the seeded stream in engine.ts and pass the value in.' }],
+      'no-restricted-globals': ['error',
+        { name: 'Date', message: 'ADR-0021: no wall-clock time in src/game/; time is the saved tick.' },
+        { name: 'performance', message: 'ADR-0021: no wall-clock time in src/game/; time is the saved tick.' },
+        { name: 'crypto', message: 'ADR-0021: no unseeded randomness in src/game/; draw from the seeded stream in engine.ts.' },
+      ],
     },
   },
   {

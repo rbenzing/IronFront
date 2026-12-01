@@ -34,6 +34,18 @@ gate, and one entry per framework lesson. The orchestrator is the only writer.
 
 `npm run check`: `eslint . --max-warnings 0` clean; 140 tests in 29 files pass (118 at baseline; +23 production, −1 dead-code test); `tsc -b` and `vite build` pass. Docs by documentation-engineer; roadmap, changelog, testing, module map, economy and README updated.
 
+### WP-003a — Deterministic engine per ADR-0021 — accepted 2026-12-01
+
+- **Implemented by** game-developer; remediation WP-003a-R1 by game-developer.
+- **Architecture (architect-reviewer): pass-with-notes.** Matches every engine-side decision of ADR-0021; module boundaries and the ADR-0010 schema rule hold; no other ADR needs superseding. Produced the WP-003b checklist ([briefs/WP-003b.md](briefs/WP-003b.md)).
+- **Functional (qa-expert): pass-with-notes.** Eleven scenarios beyond the committed tests — 1,600-step mixed-arms battle (38 actors), medics, enemy planner over 4,000 steps, harvesting through a brownout, naval/air/transports, sandbox, engineer mid-capture with projectiles in flight, legacy v3 save — each identical for same-seed runs and for save/restore/continue. Old and new engine reach the same state hash over 3,000 steps without random draws.
+- **Code review (code-reviewer): fail → remediated.** No production defect: 423 saves from the previous engine restore identically; 412 sandbox seeds give identical terrain and ore; 220,000 draws match reference mulberry32. Failed on tests: 10 of 33 mutants survived (stream never advancing, constant spawn offset, constant medic chance, missing legacy fog fallback, wrong default step, ignored sandbox seed, omitted projectiles/explored in the save, missing seed normalisation).
+- **R1 evidence:** all ten mutants killed (implementer's table); orchestrator re-ran two independently — "stream never advances" fails 3 tests, "total default removed" (not in the implementer's run) fails 5. Tests 165 → 187 in 31 files. `determinism.test.ts` runs in about 6 s.
+- **Decisions by the orchestrator:** a queue entry with a valid `remaining` but a missing `total` is kept with a default rather than dropped (ADR-0010 spirit); lint bans extended to `crypto` and `globalThis.`-style access. Aliasing (`const M=Math`) remains possible and is accepted as a limit of lint.
+- **Gate:** `npm run check` exit 0 — lint clean, 187 tests in 31 files, strict build.
+- **Performance gate:** `step` unchanged in cost by inspection (two calls swapped); `serialize` measured by the reviewer at 1.19 ms → 4.98 ms for a 614-actor state (key sorting), on the save path only. Not on a per-frame path.
+- **Not done, by design:** the live loop still passes variable frame time; new campaigns use the default seed. Both are WP-003b.
+
 ### WP-003-D — ADR-0021 design — accepted as a design 2026-12-01
 
 - **By** architect-reviewer (via fallback). ADR-0021 written as `Proposed`; it becomes `Accepted` when WP-003a and WP-003b land.
@@ -75,3 +87,14 @@ missing gates, wasted context. Each note names what changed as a result.
   background at the start of a cycle, as this one was, so they never block.
 - **2026-12-01 — Haiku handled WP-001 and the docs pass correctly**, including
   reporting an honest `partial`. No change to model assignments.
+- **2026-12-01 — An implementer's own mutation run is not enough.** WP-003a's
+  implementer killed the six mutants it chose; the reviewer's sweep of 33 left
+  10 alive, including "the random stream never advances". Change: the code
+  review gate in `protocol.md` now includes the reviewer's own mutation sweep.
+- **2026-12-01 — A tool hook blocked an agent's read of `protocol.md`** (the
+  session's read cache treated it as a duplicate), so its report came back in a
+  different shape. Change: contracts repeat the report headings in Deliverables.
+- **2026-12-01 — Reviews cost more than implementation.** WP-003a: implementer
+  59k tokens; code review 127k, QA 59k, architecture 70k. The reviews found
+  three majors the implementer's green run hid, so the ratio is accepted for
+  foundation work. For small packages, send one reviewer, not three.

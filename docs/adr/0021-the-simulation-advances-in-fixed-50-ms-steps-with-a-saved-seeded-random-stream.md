@@ -171,3 +171,22 @@ the rule.
 - The two seeded generators that already exist (`randomTerrain`,
   `sandboxOreFields`) keep their own algorithm, because sandbox seeds must keep
   producing the same maps.
+
+## Notes
+
+- **2026-12-01 — delivered in two packages.** The *Build* line above predates
+  the first of them. WP-003a implements the engine side: decisions 5 to 8 and
+  the `SIM_STEP_MS` export of decision 1. The live loop and its accumulator
+  (decisions 1 to 4) and the UI-drawn campaign seed of decision 6 follow in
+  WP-003b, which ships them together with presentation-side interpolation, so
+  the stepped motion described under Consequences is the cost of this decision
+  on its own and is not intended to reach a build. Between the two packages
+  the live loop still passes a variable `dt` and every new campaign starts
+  from `DEFAULT_SEED`: the rule holds in the tests, not yet in the running
+  game, and the consequences about the player's step, simulation CPU and
+  display delay do not apply yet.
+- **2026-12-01 — relation to ADR-0017.** Decision 7 narrows one clause of
+  [ADR-0017](0017-explored-terrain-memory-for-fog-of-war.md), which has
+  `revealExplored()` run after every `restore()`: it now runs after `restore()`
+  only when the save carries no usable explored grid. The explored-memory
+  decision itself is unchanged.

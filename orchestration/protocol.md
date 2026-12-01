@@ -35,6 +35,10 @@ Validation    <commands and tests you must run>
 Deliverables  <code, tests, docs — and the completion report below>
 ```
 
+Repeat the report's headings inside the contract's Deliverables line. An agent
+whose read of this file is blocked by a tool hook then still returns the right
+shape (this happened in WP-003a).
+
 ## Completion report (agent → orchestrator)
 
 End your work with exactly this structure. It is the only thing the
@@ -80,7 +84,7 @@ orchestrator records the evidence in [log.md](log.md).
 | Build verification | `npm run check` green (lint, tests, strict type check, bundle) | orchestrator runs it itself |
 | Automated tests | every required behaviour has a test that fails without the change, shown by a mutation run (break the new code, see red, restore); failure paths covered. A required behaviour with no such test is a **major** finding | implementer writes and runs the mutation, qa-expert verifies |
 | Regression | full suite count did not drop; no test weakened or deleted to pass | orchestrator diffs test files |
-| Code quality & security | independent review of the diff | code-reviewer |
+| Code quality & security | independent review of the diff, including the reviewer's own mutation sweep over the changed lines — the implementer's mutation run only proves the mutants it thought of | code-reviewer |
 | Architecture | required when a WP changes module boundaries, the frame loop, the save schema or an ADR | architect-reviewer |
 | Functional & gameplay integration | behaviour verified in a real `GameEngine` run; for UI/render work, in a browser | qa-expert (browser checks: orchestrator, Playwright) |
 | Performance | required when a WP touches a per-frame path; measured before and after | implementer measures, orchestrator re-measures |

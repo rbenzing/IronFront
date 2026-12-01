@@ -14,11 +14,20 @@ paths:
 - Changing what `serialize()` writes means bumping the schema version and
   making `restore()` accept every earlier version (ADR-0010). Add a migration
   test.
-- No wall-clock time in the simulation. Anything random must be reproducible
-  from saved state.
-- Test by driving a real `GameEngine`: construct it, `spawn(...)` what the
-  scenario needs, call `step()` with a fixed `dt` of 50 ms, assert on state.
-  Do not mock the engine. Cover the failure path, not only the happy path.
+- The engine is deterministic under its fixed step (ADR-0021): the same seed
+  and the same ordered calls give an identical `serialize()`, and
+  save → restore → continue equals an uninterrupted run. Keep it so:
+  - No wall-clock time and no `Math.random`, `Date`, `performance` or `crypto`
+    (lint enforces this). Draw randomness from the engine's seeded stream in
+    `engine.ts` and pass the value in.
+  - Any new state that affects the simulation is written by `serialize()` and
+    read by `restore()`, or a restored game diverges.
+  - `src/game/determinism.test.ts` is the regression net. A change that adds a
+    random draw or new saved state extends it.
+- Test by driving a real `GameEngine`: construct it (pass `{seed}` when the
+  outcome depends on randomness), `spawn(...)` what the scenario needs, call
+  `step()` — it defaults to the 50 ms step — and assert on state. Do not mock
+  the engine. Cover the failure path, not only the happy path.
 - Gameplay numbers are disclosed abstractions (ADR-0002). If you change one,
   the design page that quotes it changes in the same package.
 - `step()` runs every frame for every actor: no per-frame allocation in loops

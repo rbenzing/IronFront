@@ -155,3 +155,51 @@ describe('restoring a save with an invalid build queue',()=>{
   for(let i=0;i<10;i++)expect(()=>r.step(50)).not.toThrow();
  });
 });
+
+describe('restoring a save with a damaged build queue',()=>{
+ const savedWith=(mutate:(save:Record<string,unknown>,valid:unknown[])=>void)=>{
+  const g=new GameEngine();g.buy('rifle');
+  const save=JSON.parse(g.serialize()) as Record<string,unknown>;mutate(save,save.buildQueue as unknown[]);
+  const r=new GameEngine();expect(r.restore(JSON.stringify(save))).toBe(true);return {r,credits:g.credits,actors:g.actors.length};
+ };
+ for(const [name,value] of [['a string','x'],['an object',{kind:'rifle'}],['null',null],['a number',7]])it(`restores with an empty queue when buildQueue is ${name}, other state intact`,()=>{
+  const {r,credits,actors}=savedWith(s=>{s.buildQueue=value;});
+  expect(r.buildQueue).toEqual([]);expect(r.credits).toBe(credits);expect(r.actors).toHaveLength(actors);
+ });
+ it('drops null and non-object entries and keeps valid neighbours',()=>{
+  const {r}=savedWith((s,valid)=>{s.buildQueue=[null,...valid,'x',7,[],...valid];});
+  expect(r.buildQueue.map(i=>i.kind)).toEqual(['rifle','rifle']);
+  for(let i=0;i<10;i++)expect(()=>r.step(50)).not.toThrow();
+ });
+ for(const [name,entry] of [
+  ['non-numeric remaining',{kind:'rifle',remaining:'x',total:100}],
+  ['missing remaining',{kind:'rifle',total:100}],
+  ['negative remaining',{kind:'rifle',remaining:-1,total:100}],
+  ['null remaining',{kind:'rifle',remaining:null,total:100}],
+ ] as const)it(`drops an entry with ${name} and production behind it proceeds`,()=>{
+  const {r}=savedWith((s,valid)=>{s.buildQueue=[entry,...valid];});
+  expect(r.buildQueue).toHaveLength(1);
+  expect(Number.isFinite(r.buildQueue[0].remaining)).toBe(true);
+  const rifles=count(r,'rifle');run(r,Math.ceil(r.buildQueue[0].remaining/50)+2);
+  expect(r.buildQueue).toHaveLength(0);expect(count(r,'rifle')).toBe(rifles+1);
+ });
+ for(const [name,total] of [['missing',undefined],['non-numeric','x'],['negative',-100],['null',null]] as const)it(`keeps an entry with a valid remaining and a ${name} total, defaulting total to remaining (ADR-0010)`,()=>{
+  const {r}=savedWith((s,valid)=>{s.buildQueue=[{kind:'rifle',remaining:80,total},...valid];});
+  expect(r.buildQueue).toHaveLength(2);
+  expect(r.buildQueue[0]).toEqual({kind:'rifle',remaining:80,total:80});
+  for(let i=0;i<10;i++)expect(()=>r.step(50)).not.toThrow();
+ });
+ it('keeps a valid entry as written, total included',()=>{
+  const {r}=savedWith((s,valid)=>{s.buildQueue=[{kind:'rifle',remaining:80,total:200},...valid];});
+  expect(r.buildQueue[0]).toEqual({kind:'rifle',remaining:80,total:200});
+ });
+ it('drops entries whose remaining is NaN or Infinity as written by a corrupted number, and defaults a corrupted total',()=>{
+  const g=new GameEngine();g.buy('rifle');
+  const bad=g.serialize().replace(/"remaining":[^,]+,/,'"remaining":1e999,');
+  const r=new GameEngine();expect(r.restore(bad)).toBe(true);expect(r.buildQueue).toEqual([]);
+  const entry=(JSON.parse(g.serialize()) as {buildQueue:{kind:string;remaining:number;total:number}[]}).buildQueue[0];
+  const badTotal=g.serialize().replace(/"total":[^,}]+/,'"total":1e999');
+  const t=new GameEngine();expect(t.restore(badTotal)).toBe(true);
+  expect(t.buildQueue).toEqual([{...entry,total:entry.remaining}]);
+ });
+});
