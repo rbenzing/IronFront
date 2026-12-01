@@ -8,7 +8,7 @@ together at run time.
 
 | Module | Owns | Depends on |
 | ------ | ---- | ---------- |
-| `engine.ts` | `GameEngine`: actors, the unit `catalog`, engagement rules (`canEngage`, `weaponMultiplier`), economy and power, build queue and placement, line laying, A* pathfinding, movement, vision and fog queries, harvesting, combat resolution, enemy planner, campaign progression, save/restore | every other `game/` module |
+| `engine.ts` | `GameEngine`: actors, the unit `catalog`, engagement rules (`canEngage`, `weaponMultiplier`), economy and power, build queue and placement, line laying, A* pathfinding, movement, vision and fog queries, harvesting, combat resolution, enemy planner, campaign progression, the seeded random-stream state, the fixed step (`SIM_STEP_MS`), save/restore | every other `game/` module, including `random.ts` |
 | `combat.ts` | Weapon profiles, ammunition loadouts, armor ratings, impact zones, penetration, subsystem damage, projectile creation and flight | types from `engine.ts` |
 | `physics.ts` | Mobility envelopes (acceleration, turn rate, reverse ratio) per chassis class; `integrateMotion` | types from `engine.ts` |
 | `terrain.ts` | Terrain layouts (`IRON_VALLEY`, seeded `randomTerrain`) and the active layout (`setTerrain`); elevation field, slope, terrain classification, chassis traction | types from `engine.ts` |
@@ -19,9 +19,11 @@ together at run time.
 | `progression.ts` | Rank table, rank lookup, career record, medals | types from `engine.ts` |
 | `platforms.ts` | Public-reference platform profiles (dimensions, mass, crew, propulsion, weapons, sources) | types from `engine.ts` |
 | `priorityQueue.ts` | Stable binary min-heap for A*, and `minBy` for target selection | none |
+| `random.ts` | Seeded random stream (mulberry32): `DEFAULT_SEED`, `nextRandomState`, `randomValue`. The stream's state is held and saved by `GameEngine` | none |
 
 `engine.ts` imports types *and* values from the others; the others import only
-types from `engine.ts`, so there are no runtime import cycles.
+types from `engine.ts`, and `random.ts` imports nothing, so there are no runtime
+import cycles.
 
 ## Presentation — `src/ui/`
 

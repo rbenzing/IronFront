@@ -28,7 +28,7 @@ outstanding work below is ordered toward; none of it describes the game today.
 | Cities and roads | Roads, walls and conduits as line infrastructure; no civilian structures | A road network the simulation routes on; city structures; rules for building them |
 | A modern 2020+ roster | 48 types, many modelled on named platforms; carrier and submarine roles incomplete | Roster audit by era; the missing roles |
 | Visual quality of a current 3D title | Procedural geometry ([ADR-0005](adr/0005-equipment-meshes-are-procedural-game-scale-geometry-from-public-dimensions.md)) in a hand-written WebGL 2 renderer ([ADR-0004](adr/0004-the-battlefield-renders-only-in-native-webgl2.md)) | The largest gap, and it depends on two undecided questions: the platform, and where the art comes from |
-| Release-grade stability | A prototype: no determinism, no long-battle or browser tests, no performance budgets, no CI | The engineering items below |
+| Release-grade stability | A prototype: the live loop is not yet reproducible, no long-battle or browser tests, no performance budgets, no CI | The engineering items below |
 
 Multiplayer is not part of this target; the opponent is the computer.
 
@@ -40,7 +40,7 @@ The milestone order and the questions that need the owner's decision are kept in
 | Check | Result |
 |---|---|
 | `npm run check` (lint, tests, strict type check, bundle) | passes |
-| `npm test` (Vitest 3) | **140 tests in 29 files, all passing** |
+| `npm test` (Vitest 3) | **187 tests in 31 files, all passing** |
 | Strict type check (`tsc -b`) | passes |
 | Production bundle (`vite build`) | builds |
 | Lint (`npm run lint`, ESLint 9 flat config) | passes, 0 problems. Enforces JS and TypeScript recommended rules, the two classic react-hooks rules, and the [ADR-0001](adr/0001-simulation-is-plain-typescript-independent-of-react-and-rendering.md) import boundary for `src/game/` (one exempt test file). The React Compiler purity rules are not adopted. |
@@ -65,7 +65,7 @@ plan.
 | **Engineers can capture the enemy HQ**, which wins the battle instantly. Intentional or not is undecided. | `engine.ts` `step` |
 | **Career fields never updated:** `deployments` is always 1, `assists` always 0. Discipline is awarded to blue units only. | `progression.ts`, `engine.ts` |
 | **Fog and explored-ground marking ignore line of sight**, so the screen can look clearer than detection near ridges. | `engine.ts`, `MeshWorld.ts` |
-| **The engine step is not deterministic** (variable `dt`, `Math.random` in spawn offsets and medic healing), which rules out replays and state-hash tests. | `App.tsx`, `engine.ts` |
+| **The live game loop is not yet reproducible.** The engine is deterministic under a fixed 50 ms step and tested that way ([ADR-0021](adr/0021-the-simulation-advances-in-fixed-50-ms-steps-with-a-saved-seeded-random-stream.md)), but the live loop still passes the browser's variable frame time to `step()`, and new campaigns all start from the same default seed. Live sessions and replays therefore do not reproduce yet. | `App.tsx`, `engine.ts` `step` |
 | **Unused paths:** the harvester's weapon profile is never fired (catalog range 0), yet the unit card shows it through `weaponProfile`; `reverseRatio` is defined but units never reverse; `platformModelScale` is referenced only by `modelScale.test.ts`. | `combat.ts`, `UnitCard.tsx`, `physics.ts`, `PlatformModels.ts` |
 | **The enemy build queue can stall.** `advanceEnemyQueue` returns without removing the job when `enemySite` finds no free site. Found by reading the code; not reproduced. | `engine.ts` `advanceEnemyQueue` |
 | **One message slot.** The engine holds a single `message`, so a production notice can be overwritten by combat messages in the same step. | `engine.ts` `message` |
@@ -98,8 +98,10 @@ the build history, grouped by area. Not prioritised or scheduled.
 - A strategic AI economy and tactical planner (today: a fixed build-order
   planner that sends vehicles at the HQ).
 - A campaign mission framework.
-- Multiplayer synchronisation and replay support (both need a deterministic
-  step — see the known issue above).
+- Multiplayer synchronisation and replay support. The engine already steps
+  deterministically; the live loop needs the fixed step and a seed per campaign
+  before a session can be replayed (see the known issue above and
+  [ADR-0021](adr/0021-the-simulation-advances-in-fixed-50-ms-steps-with-a-saved-seeded-random-stream.md)).
 - Persistent soil moisture; vegetation as physical obstacles.
 - Balancing.
 

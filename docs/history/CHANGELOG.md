@@ -16,6 +16,37 @@ the [roadmap](../roadmap.md).
 
 ---
 
+## Unreleased — deterministic engine step (engine side)
+
+- **Seeded simulation:** `GameEngine` draws all of its randomness from one seeded
+  stream (`src/game/random.ts`) instead of `Math.random()`. The engine step
+  defaults to a fixed 50 ms (`SIM_STEP_MS`). Two engines with the same seed and
+  the same calls produce the same saved state, and a restored game continues as
+  an uninterrupted one does ([ADR-0021](../adr/0021-the-simulation-advances-in-fixed-50-ms-steps-with-a-saved-seeded-random-stream.md),
+  still Proposed). The live game loop is unchanged; see the
+  [roadmap](../roadmap.md).
+- **Lint:** under `src/game/`, `Math.random`, `Date`, `performance` and `crypto`
+  are banned, including through `globalThis`, `window` or `self`.
+- **Save schema 11 → 12:** the save adds the random-stream state and no longer
+  writes `message`, which was saved but never read on load. Object keys are
+  written in sorted order. Saves from versions 1 to 11 still load; a save without
+  a random-stream state continues from the default seed, and explored ground is
+  re-derived on load only when the save has no explored grid.
+- **Restore hardening:** a production queue that is not an array loads as empty
+  instead of rejecting the save; null or non-object queue entries and entries
+  with an invalid `remaining` are dropped; a missing or invalid `total` defaults
+  to `remaining`.
+- **Validation:** `npm run check` exits 0: `eslint . --max-warnings 0` is clean;
+  187 Vitest tests in 31 files pass, including the new `determinism.test.ts` and
+  `random.test.ts`; strict `tsc -b` and `vite build` pass. Beyond the committed
+  tests, an independent QA pass found identical results for same-seed runs and
+  for save, restore and continue in a 1,600-step mixed battle, a 4,000-step enemy
+  planner run, a seeded sandbox, a legacy version 3 save, and 423 saves written by
+  the previous engine, which restore to the same state (apart from the intended
+  explored-ground change).
+
+---
+
 ## Unreleased — lint gate, production failures made visible, dead code removed
 
 - **Lint gate:** `npm run lint` runs ESLint 9 with a flat config
