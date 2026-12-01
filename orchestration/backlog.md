@@ -115,8 +115,8 @@ decomposed from the briefs.
 | ID | Title | Agent | Locks | Deps | State |
 |---|---|---|---|---|---|
 | WP-041 | Design: the hand-written 3D engine — camera, terrain, model loading, materials and lighting, culling, picking — as an incremental migration from today's renderer, with budgets and an ordered package list | architect-reviewer | — | — | in-progress |
-| WP-042 | Research: where free, licence-cleared models and textures come from, what the licences require, and which modelling and conversion steps agents can run headlessly | research-analyst | — | — | in-progress |
-| WP-043 | Design: cities generated into the landscape — seeded generation, representation, destruction, pathing, save impact, cost at scale | game-developer | — | — | in-progress |
+| WP-042 | Research: where free, licence-cleared models and textures come from, what the licences require, and which modelling and conversion steps agents can run headlessly. Brief: [briefs/WP-042.md](briefs/WP-042.md). Reported `partial`: policy is settled, per-asset licences and counts are verified when each asset is sourced | research-analyst | — | — | accepted |
+| WP-043 | Design: cities generated into the landscape — seeded generation, representation, destruction, pathing, save impact, cost at scale. Brief: [briefs/WP-043.md](briefs/WP-043.md); architecture check pending with WP-041 | game-developer | — | — | review |
 | WP-044 | Record the decisions: ADR-0023 (hand-written 3D engine) and ADR-0024 (loaded models, superseding ADR-0005); roadmap and architecture pages | documentation-engineer | DOCS | WP-041, WP-042 | blocked |
 
 ## Decided by the owner
@@ -137,4 +137,6 @@ Not scheduled until answered.
 | D2 | Carrier air operations and submarine stealth: build them, or correct the flavour text? | Scope call; assumed "build" under the GA roster target unless told otherwise |
 | D3 | Which licence? Create a git remote and CI? | Needs the owner's choice, an account and permissions |
 | D4 | Faction asymmetry and a campaign mission framework: in GA or after? | Scope call. Multiplayer is out of the GA target as stated |
+| D6 | Generated cities: can units enter or garrison buildings? May the computer opponent order attacks on buildings? Do cities have value beyond cover and sight lines (capture, supply, score)? | The WP-043 design assumes no, yes by explicit order only, and no. Each "yes" adds saved state and rules |
+| D7 | Art: realistic 2020+ military models were not found under safe free licences (WP-042), so the roster must be built. May Blender be installed? Are AI-generated models acceptable, and is a GPU or hosted account available for them? Is a stylised look acceptable where realistic models cannot be had? | Installs, accounts and the visual bar are the owner's. Until answered: CC0 and CC-BY sources only, and models written as code |
 | D5 | Enemy starting credits were raised to match the player's (WP-032) so the opponent can function. Keep parity, or replace with difficulty levels? | Balance choice made to fix a defect; the owner may prefer another rule |
