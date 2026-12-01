@@ -35,10 +35,14 @@ net or the foundation for the next.
 | **M1 Foundation** | Every change is gated: lint, deterministic step, long-battle harness, benchmarks, browser smoke test; `engine.ts` split so parallel work is possible | — |
 | **M2 Large landscape** | A map many times today's size plays at a measured frame budget | M1 |
 | **M3 Computer opponent** | An AI that runs an economy, defends, and attacks with combined arms | M1; better on M2 |
-| **M4 Cities and roads** | Road networks the simulation routes on; city structures | M2 |
+| **M4 Generated cities and roads** | Seeded cities and road networks generated into the landscape; units move through them and buildings can be destroyed (owner decision P3) | M2; design WP-043 |
 | **M5 Roster and rules** | A 2020+ roster with every role working; balance pass | M3 |
-| **M6 Visual fidelity** | The look of a current 3D title | **owner decisions P1 and P2 below** |
+| **M6 Visual fidelity** | A hand-written 3D engine on native WebGL 2 drawing loaded, licence-cleared models (owner decisions P1, P2) | designs WP-041, WP-042 |
 | **GA** | Stability, performance budgets met, accessibility, licence, release | all |
+
+M6 is no longer last in time: its design (WP-041) runs now, because M2's
+renderer packages (WP-023, the render half of WP-020 and WP-024) must be built
+on the new engine's terrain and camera, not on the renderer it replaces.
 
 ## Packages
 
@@ -99,18 +103,36 @@ Decomposed when M1 is accepted; listed so the order is visible.
 |---|---|---|---|
 | WP-015 | Strategic and tactical enemy planner beyond the fixed build order (research first) | M3 | WP-013 |
 | WP-030 | Roads as a network the simulation routes and supplies on | M4 | WP-022 |
-| WP-031 | City structures and the rules for building them | M4 | WP-030, owner decision P3 |
+| WP-031 | Generated cities: seeded generation into the landscape, traversable streets, destructible buildings. Decomposed from the WP-043 design | M4 | WP-030, WP-043 |
 | WP-040 | Roster audit against a 2020+ era; carrier air operations and submarine stealth | M5 | owner decision D2 |
+
+### M6 Visual fidelity — design first
+
+Read-only design passes: they hold no file lock and return a report that the
+orchestrator turns into a brief in `briefs/`. Implementation packages are
+decomposed from the briefs.
+
+| ID | Title | Agent | Locks | Deps | State |
+|---|---|---|---|---|---|
+| WP-041 | Design: the hand-written 3D engine — camera, terrain, model loading, materials and lighting, culling, picking — as an incremental migration from today's renderer, with budgets and an ordered package list | architect-reviewer | — | — | in-progress |
+| WP-042 | Research: where free, licence-cleared models and textures come from, what the licences require, and which modelling and conversion steps agents can run headlessly | research-analyst | — | — | in-progress |
+| WP-043 | Design: cities generated into the landscape — seeded generation, representation, destruction, pathing, save impact, cost at scale | game-developer | — | — | in-progress |
+| WP-044 | Record the decisions: ADR-0023 (hand-written 3D engine) and ADR-0024 (loaded models, superseding ADR-0005); roadmap and architecture pages | documentation-engineer | DOCS | WP-041, WP-042 | blocked |
+
+## Decided by the owner
+
+| # | Decision (2026-12-01) | How it is read here — say so if wrong |
+|---|---|---|
+| P1 | "Move to hand written 3d engine." | The game stays in the browser on native WebGL 2 with no rendering library ([ADR-0004](../docs/adr/0004-the-battlefield-renders-only-in-native-webgl2.md) stands); the renderer grows into a full 3D engine written in this repository. No Unity, Unreal or three.js |
+| P2 | "Find free models or model off images/existing models using agents." | Loaded models replace procedural-only meshes (supersedes ADR-0005). Every asset has a licence that permits use and redistribution, recorded with source, author and licence; nothing is taken from another game. Reference images and existing models guide agent modelling; they are not copied |
+| P3 | Cities are not player-built: "they would be generated into the landscape so that can be explored and destroyed." | Cities are neutral map features with no civilian economy. Units move through the streets, fog reveals them, buildings are destructible. Entering or garrisoning buildings is not assumed |
 
 ## Needs a human decision
 
-Not scheduled until answered. P-questions shape the GA target itself.
+Not scheduled until answered.
 
 | # | Question | Why it cannot be resolved from the repository |
 |---|---|---|
-| P1 | **Platform for GA:** stay in the browser on the hand-written WebGL 2 renderer, or move presentation to a full 3D engine? | The quality bar named for GA is an engine-built 3D title. The simulation is engine-independent TypeScript (ADR-0001), so M1–M5 are valid either way; M6 is not. Supersedes ADR-0004 if changed |
-| P2 | **Where does the art come from** — authored or purchased models, or procedural geometry only? | Agents can write procedural meshes and shaders; they cannot author production models. Supersedes ADR-0005 if changed |
-| P3 | **Cities:** does the player build them (a civilian layer with its own economy), or are they map features to fight over and through? | "Cities could be built" reads either way and the two are very different games |
 | D1 | Is an engineer capturing the enemy HQ meant to win instantly? | Roadmap records it as undecided |
 | D2 | Carrier air operations and submarine stealth: build them, or correct the flavour text? | Scope call; assumed "build" under the GA roster target unless told otherwise |
 | D3 | Which licence? Create a git remote and CI? | Needs the owner's choice, an account and permissions |

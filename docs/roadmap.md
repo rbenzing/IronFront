@@ -21,18 +21,27 @@ outstanding work below is ordered toward; none of it describes the game today.
 
 *Bellwright* is named only as a quality bar. IRONFRONT stays an original game.
 
+The owner settled three questions about this target on 2026-12-01:
+
+- **Presentation** moves to a full 3D engine written by hand in this
+  repository. It stays on native WebGL 2 with no rendering library.
+- **Art** comes from free models with a licence that permits their use, and
+  from models that agents build from reference images and existing models.
+- **Cities** are generated into the landscape, not built by the player. Units
+  can move through them and their buildings can be destroyed.
+
 | GA needs | Today | Distance |
 |---|---|---|
 | A large landscape map | One 1240 × 900 map; the world size is a constant shared by camera, terrain and renderer; overhead orthographic camera | World size as data, terrain and rendering in chunks, a spatial index, pathfinding that scales, fog at scale |
 | A computer opponent worth fighting | A fixed build order that sends vehicles at the HQ | A strategic economy, a tactical planner, difficulty levels |
-| Cities and roads | Roads, walls and conduits as line infrastructure; no civilian structures | A road network the simulation routes on; city structures; rules for building them |
+| Cities and roads | Roads, walls and conduits as line infrastructure; no civilian structures | A road network the simulation routes on; seeded generation of cities into the landscape; destructible city buildings |
 | A modern 2020+ roster | 48 types, many modelled on named platforms; carrier and submarine roles incomplete | Roster audit by era; the missing roles |
-| Visual quality of a current 3D title | Procedural geometry ([ADR-0005](adr/0005-equipment-meshes-are-procedural-game-scale-geometry-from-public-dimensions.md)) in a hand-written WebGL 2 renderer ([ADR-0004](adr/0004-the-battlefield-renders-only-in-native-webgl2.md)) | The largest gap, and it depends on two undecided questions: the platform, and where the art comes from |
+| Visual quality of a current 3D title | Procedural geometry ([ADR-0005](adr/0005-equipment-meshes-are-procedural-game-scale-geometry-from-public-dimensions.md)) in a hand-written WebGL 2 renderer ([ADR-0004](adr/0004-the-battlefield-renders-only-in-native-webgl2.md)) | The largest gap: a 3D engine (camera, terrain, model loading, materials, lighting) and a pipeline of licence-cleared models. Both are being designed; neither is built |
 | Release-grade stability | A prototype: the live loop runs a fixed-step, seeded simulation that is reproducible on one build and one JavaScript engine; a long-battle harness, an engine benchmark and performance budgets exist; the 200-unit step budget is not met; browser checks are ad hoc; no CI | The engineering items below |
 
 Multiplayer is not part of this target; the opponent is the computer.
 
-The milestone order and the questions that need the owner's decision are kept in
+The milestone order and the questions that still need the owner's decision are kept in
 [orchestration/backlog.md](../orchestration/backlog.md).
 
 ## Status — 2026-12-01
