@@ -63,6 +63,8 @@ update, merging two agents' output).
 | [orchestration/registry.md](orchestration/registry.md) | what each agent is for, who reviews whom, how to invoke | when delegating |
 | [orchestration/protocol.md](orchestration/protocol.md) | task contract, report formats, quality gates, definition of done | when writing a contract or accepting work |
 | [orchestration/log.md](orchestration/log.md) | accepted packages with gate evidence; framework lessons | when accepting, and in retrospectives |
+| [orchestration/performance.md](orchestration/performance.md) | performance budgets, benchmark history, profiles | when a package touches a per-frame path |
+| `orchestration/briefs/WP-NNN.md` | design hand-offs from a review or design pass to the package that implements them | when writing that package's contract |
 | [docs/roadmap.md](docs/roadmap.md), [docs/adr/](docs/adr/README.md), [docs/game-design/](docs/game-design/README.md) | project status, decisions, design requirements | as the work needs |
 
 You are the only writer of `orchestration/`. Trust these files and the code over
