@@ -16,6 +16,47 @@ the [roadmap](../roadmap.md).
 
 ---
 
+## Unreleased — units no longer freeze against each other
+
+- **Movement:** units with a move order no longer stand still against each
+  other. Two vehicles touching with less than a unit of gap used to refuse every
+  move and every pivot, so they held their orders indefinitely. Harvesters
+  jammed near ore fields and the player's income stalled. Units now back away
+  from the contact, and most of them get through.
+- **Harvesters** keep delivering and mining instead of stalling in those jams.
+- **A unit that cannot get through says so:** when a blue unit other than a
+  harvester drops its order, the message reads "<unit> could not reach its
+  destination."
+- **The rule, in short:** a refused step adds to the unit's blocked time. After
+  one window (1.2 s, plus up to 0.48 s by unit) each refused step also backs the
+  unit off at half speed, and each further window re-plans its route around
+  other units. After four windows the order is dropped. Free travel pays the
+  blocked time back. The design rule is in
+  [terrain, weather and mobility](../game-design/terrain-weather-mobility.md#collisions).
+- **Not fixed:** units can still circle a waypoint for ever, and a full harvester
+  can fail to deliver because of floating-point residue. Both are in the
+  [roadmap](../roadmap.md).
+- **Validation:** `npm run check` passes: lint clean; 272 Vitest tests in 38
+  files, including 15 new tests in `src/game/movement.test.ts`; the long
+  battle's 66 tests, one of which is an expected failure (the seed-5 stuck
+  invariant, a harvester circling a waypoint); strict build. Measured by
+  independent QA on real engines, old → new:
+  - 12 tanks in a tight block ordered 400 units over open ground: 8 arrive → 12.
+  - Through a gap one vehicle wide (36 units): 3 arrive → 12.
+  - 8 infantry and 4 tanks crossing: 2 arrive → 10 arrive, and 2 stop short.
+  - 20 tanks through a wall gap 18–26 wide: 2 arrive and 18 never arrive → 14
+    arrive, and 6 drop their order 45–456 units short, each with the message.
+  - Path searches in the harvester jam: 314 → 15.
+  - Credits the player earned in 10 simulated minutes of the long battle: seed 1
+    600 → 5,400; seed 5 600 → 4,800; seed 3 with the enemy funded (5,000 steps)
+    2,000 → 2,600. Orders dropped by the give-up: 3, 2 and 1. The enemy now ends
+    these battles with 0 or 1 units.
+  - Mean milliseconds per step at 24 / 50 / 100 / 200 mobile units, taken in
+    alternating runs with the previous commit on a busy machine: previous 1.92 /
+    13.60 / 29.62 / 159.01 and 2.34 / 10.07 / 39.88 / 133.56; with the change
+    2.70 / 9.44 / 25.10 / 146.20 and 1.96 / 13.83 / 30.35 / 158.88. No difference
+    beyond run-to-run spread.
+
 ## Unreleased — the projection is one matrix
 
 - **Renderer:** the battlefield's oblique orthographic projection is now one

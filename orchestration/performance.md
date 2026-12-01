@@ -30,6 +30,15 @@ budget table grows when WP-024 defines the target map and army sizes.
 | 2026-12-01 | same, second run | 6.09 | 39.29 | 216.48 | 889.57 | tooling-engineer, WP-005 |
 | 2026-12-01 | WP-027 | 1.86 | 7.99 | 23.39 | 104.42 | game-developer, WP-027 |
 | 2026-12-01 | WP-027 | 1.96 | 9.48 | 24.96 | 117.42 | orchestrator re-measure |
+| 2026-12-01 | WP-045 (before WP-033), busy machine | 1.92 | 13.60 | 29.62 | 159.01 | orchestrator, alternated with the next row |
+| 2026-12-01 | WP-033, busy machine | 2.70 | 9.44 | 25.10 | 146.20 | orchestrator |
+| 2026-12-01 | WP-045 (before WP-033), busy machine | 2.34 | 10.07 | 39.88 | 133.56 | orchestrator, second pair |
+| 2026-12-01 | WP-033, busy machine | 1.96 | 13.83 | 30.35 | 158.88 | orchestrator |
+
+The four busy-machine rows were taken while other agents ran tests, so they
+read higher than the quiet rows above and are comparable only within each
+pair. WP-033 shows no difference beyond that spread. It also cut dynamic path
+searches in a harvester jam from 314 to 15 (code review, 4,000 steps).
 
 ## Where the time goes
 

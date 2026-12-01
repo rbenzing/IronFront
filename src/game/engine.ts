@@ -3,7 +3,7 @@ import {isLogistics,serviceNeed,serviceVehicle,supplyCapacity,repairCapacity} fr
 import {assignFormation, formationSpeedCaps} from './formation';
 import {weatherAt,wetMobility,weatherVisibility} from './weather';
 import {footprint,overlaps,lineOfSight,rideFactor} from './geometry';
-import {integrateMotion} from './physics';
+import {integrateMotion,mobilityFor} from './physics';
 import {terrainAt,terrainSlope,terrainSpeedFactor,type TerrainType,IRON_VALLEY,randomTerrain,terrainLabel,type TerrainLayout} from './terrain';
 import {createProjectile,advanceProjectile,resolveArmor,impactZone,subsystemDamage,ammunitionCapacity,ammunitionLoadout,weaponProfile,type Projectile,type ImpactEffect} from './combat';
 import {DEFAULT_SEED,nextRandomState,randomValue} from './random';
@@ -24,6 +24,10 @@ export interface OreField {id:number;x:number;y:number;remaining:number;capacity
 /** Fog-of-war memory grid: 20-unit cells over the 1240×900 battlefield (matches the renderer's terrain tiles). */
 /** Fixed simulation step in ms (ADR-0021). */
 export const SIM_STEP_MS=50;
+/** A unit whose blocked time reaches this many windows (about 5-7 s if every step is refused, longer if it creeps, see refused) drops its move order. */
+export const BLOCKED_GIVE_UP_WINDOWS=4;
+/** Waypoints are 32 units apart (findPath), so a unit that stops at each one gets at most this far to speed up. */
+const WAYPOINT_HALF_HOP=16;
 /** Credits each side starts a campaign with: the red side follows the same rules as the player (docs/game-design/economy.md). */
 export const STARTING_CREDITS=3200;
 export const FOG_CELL=20,FOG_COLS=62,FOG_ROWS=45;
@@ -94,6 +98,8 @@ export const catalog:Record<Kind,Item> = {
  landingCraft:{kind:'landingCraft',domain:'naval',label:'LCU Landing Craft',cost:700,hp:620,speed:34,range:0,damage:0,rate:0,power:0,requires:'shipyard',description:'Deploys ground forces from sea.'},
 };
 const combat=(k:Kind)=>catalog[k].domain==='infantry'||catalog[k].domain==='vehicle'||catalog[k].domain==='aircraft'||catalog[k].domain==='naval'||['turret','sam','bunker'].includes(k);
+/** Two footprints can only overlap if their centres are closer than the sum of their half-diagonals, which no catalogue pair exceeds: a cheap exact rejection before the full overlap test. */
+const COLLISION_REACH=Math.max(...(Object.keys(catalog) as Kind[]).map(k=>{const f=footprint(k);return Math.hypot(f.length,f.width);}));
 export const canEngage=(attacker:Kind,target:Kind)=>{const ad=catalog[attacker].domain,td=catalog[target].domain;if(isLogistics(attacker)||attacker==='transport'||attacker==='carrier'||attacker==='landingCraft'||attacker==='harvester'||attacker==='engineer'||attacker==='medic')return false;if(attacker==='sam'||attacker==='antiAir')return td==='aircraft';if(attacker==='fighter')return ['aircraft','vehicle','structure','naval'].includes(td);if(attacker==='sniper')return td==='infantry';if(attacker==='submarine')return td==='naval'||td==='structure';if(attacker==='bomber'||attacker==='gunship')return ['infantry','vehicle','structure'].includes(td);if(attacker==='helicopter')return ['infantry','vehicle','structure','naval','aircraft'].includes(td);if(ad==='aircraft')return ['infantry','vehicle','structure','naval','aircraft'].includes(td);if(ad==='naval'){if(attacker==='patrolBoat')return ['infantry','vehicle','naval'].includes(td);return ['infantry','vehicle','structure','naval','aircraft'].includes(td);}if(td==='aircraft')return attacker==='rocket'||attacker==='flak'||attacker==='destroyer'||attacker==='cruiser';return ['infantry','vehicle','structure'].includes(td);};
 export const weaponMultiplier=(attacker:Kind,target:Kind)=>{const td=catalog[target].domain;switch(attacker){case 'sniper':return td==='infantry'?2.25:0;case 'rocket':return td==='vehicle'?1.55:td==='structure'?1.35:td==='naval'?1.1:td==='aircraft'?1.2:.45;case 'antiAir':case 'sam':return td==='aircraft'?1.8:0;case 'flak':return td==='aircraft'?1.6:td==='infantry'?1.2:.65;case 'fighter':return td==='aircraft'?1.7:td==='vehicle'?1.2:td==='structure'?1.05:td==='naval'?1.1:0;case 'bomber':return td==='vehicle'?1.8:td==='infantry'?1.35:td==='structure'?.65:0;case 'gunship':return td==='infantry'?1.65:td==='vehicle'?1.15:td==='structure'?.75:0;case 'helicopter':return td==='vehicle'?1.7:td==='infantry'?1.25:td==='structure'?1.1:td==='naval'?1.05:td==='aircraft'?.65:0;case 'siege':return td==='structure'?1.5:td==='vehicle'?1.35:td==='infantry'?1.25:td==='naval'?1.1:.6;case 'artillery':case 'cruiser':return td==='structure'?1.55:td==='vehicle'?1.25:td==='infantry'?1.5:td==='naval'?1.1:1;case 'flamethrower':return td==='infantry'?1.65:td==='structure'?.6:.45;case 'grenadier':return td==='infantry'?1.35:td==='structure'?1.25:.75;case 'submarine':return td==='naval'?1.55:td==='structure'?1.25:0;case 'destroyer':return target==='submarine'?1.8:td==='naval'?1.15:td==='aircraft'?.85:td==='structure'?1.1:.9;case 'apc':return td==='infantry'?1.5:td==='vehicle'?1.35:td==='structure'?.6:1;case 'lightTank':return td==='vehicle'?1.45:td==='structure'?1.1:td==='infantry'?.8:1;case 'mainTank':return td==='vehicle'?1.25:td==='infantry'?.7:1;case 'turret':return td==='vehicle'?1.35:td==='infantry'?.75:1;default:return 1;}};
 /** Seeded ore fields for sandbox maps, kept on dry land away from the map edges. */
@@ -123,7 +129,9 @@ export class GameEngine {
 
  private teamPower(team:Team){const units=this.actors.filter(a=>a.team===team);const generation=units.reduce((n,a)=>n-Math.min(0,catalog[a.kind].power),0),use=units.reduce((n,a)=>n+Math.max(0,catalog[a.kind].power),0);return {generation,use,online:this.sandbox||generation>=use};}
  isPowered(a:Actor){return catalog[a.kind].power<=0||this.teamPower(a.team).online;}
- private orderMove(a:Actor,x:number,y:number){delete a.formationId;if(a.targetX!==undefined&&Math.hypot(a.targetX-x,a.targetY!-y)<28)return;a.targetX=x;a.targetY=y;a.path=this.findPath(a,x,y);if(!a.path.length){a.targetX=undefined;a.targetY=undefined;}}
+ /** Ends a move order. Blocked time belongs to the order, so it ends with it. */
+ private clearOrder(a:Actor){a.targetX=undefined;a.targetY=undefined;a.path=undefined;a.blockedMs=0;}
+ private orderMove(a:Actor,x:number,y:number){delete a.formationId;if(a.targetX!==undefined&&Math.hypot(a.targetX-x,a.targetY!-y)<28)return;a.blockedMs=0;a.targetX=x;a.targetY=y;a.path=this.findPath(a,x,y);if(!a.path.length)this.clearOrder(a);}
  private baseVisionRadius(a:Actor){const domain=catalog[a.kind].domain;if(a.kind==='radar')return this.isPowered(a)?430:0;if(domain==='aircraft')return 300*a.sensorCondition;if(domain==='vehicle')return 225*a.sensorCondition;if(domain==='naval')return 190*a.sensorCondition;if(domain==='infantry')return (a.kind==='sniper'?245:165)*a.sensorCondition;if(domain==='structure')return a.kind==='command'?190:125;return 0;}
  private visionRadius(a:Actor){return this.baseVisionRadius(a)*(a.kind==='radar'?1:weatherVisibility(weatherAt(this.tick).rain));}
  isVisibleTo(team:Team,target:Actor){return this.actors.some(source=>source.team===team&&!source.embarkedIn&&this.isPowered(source)&&Math.hypot(source.x-target.x,source.y-target.y)<=this.visionRadius(source)&&lineOfSight(source,target,source.kind==='radar'?18:footprint(source.kind).height,footprint(target.kind).height));}
@@ -137,10 +145,54 @@ export class GameEngine {
  get visibleProjectiles(){return this.projectiles.filter(p=>p.team==='blue'||this.visionSources.some(v=>Math.hypot(v.x-p.x,v.y-p.y)<v.radius));}
  get visibleEffects(){return this.effects.filter(e=>this.visionSources.some(v=>Math.hypot(v.x-e.x,v.y-e.y)<v.radius));}
 
+ /** Overlap blocking: a step is refused only if it would START overlapping a mobile ground/naval unit; a unit that already overlaps another may keep moving, so it can separate. */
+ private startsOverlap(a:Actor,b:Actor,x:number,y:number,angle:number){return b.id!==a.id&&!b.embarkedIn&&b.hp>0&&Math.abs(b.x-x)<COLLISION_REACH&&Math.abs(b.y-y)<COLLISION_REACH&&catalog[b.kind].speed>0&&catalog[b.kind].domain!=='aircraft'&&overlaps({...a,x,y,angle},b)&&!overlaps(a,b);}
+ private cellRefuses(a:Actor,x:number,y:number){return this.cellBlocked(x,y,a.kind,a.id)&&!this.cellBlocked(a.x,a.y,a.kind,a.id);}
  private movementClear(a:Actor,x:number,y:number,angle:number){
- const domain=catalog[a.kind].domain;if(domain==='aircraft')return true;
- if(this.cellBlocked(x,y,a.kind,a.id)&&!this.cellBlocked(a.x,a.y,a.kind,a.id))return false;
- return !this.actors.some(b=>b.id!==a.id&&!b.embarkedIn&&b.hp>0&&catalog[b.kind].speed>0&&catalog[b.kind].domain!=='aircraft'&&overlaps({...a,x,y,angle},b)&&!overlaps(a,b));
+ if(catalog[a.kind].domain==='aircraft')return true;
+ return !this.cellRefuses(a,x,y)&&!this.actors.some(b=>this.startsOverlap(a,b,x,y,angle));
+ }
+ private blockedWindow(a:Actor){return 1200+(a.id%5)*120;}
+ /**
+  * Called on every step a unit's move is refused, with the refused step. blockedMs is the only state: it grows by one step while a
+  * move is refused and is paid back by real progress on free steps (see freed). Contact wedge: two units touching with less than a
+  * pivot's room (a vehicle turns while it drives, so even a slight turn swings a corner into its neighbour) refuse every step in
+  * both directions; re-planning cannot help, because the obstacle is not on the route. So once blockedMs reaches a full window
+  * (1.2 s plus a per-id offset of up to 0.48 s) every refused step also BACKS OFF (see backOff), which opens the room to pivot;
+  * each time blockedMs crosses another window the route is re-planned around the other units; and at BLOCKED_GIVE_UP_WINDOWS
+  * windows the order is dropped, and a blue unit other than a harvester (which re-issues its own orders) says so in the message slot.
+  */
+ private refused(a:Actor,x:number,y:number,angle:number,dt:number){
+  a.velocity=0;const before=a.blockedMs??0,window=this.blockedWindow(a);a.blockedMs=before+dt;
+  const attempt=Math.floor(a.blockedMs/window);
+  if(attempt>=1)this.backOff(a,x,y,angle,dt);
+  if(attempt===Math.floor(before/window))return;
+  if(attempt>=BLOCKED_GIVE_UP_WINDOWS){this.clearOrder(a);if(a.team==='blue'&&a.kind!=='harvester')this.message=`${catalog[a.kind].label} could not reach its destination.`;return;}
+  const route=this.findPath(a,a.targetX!,a.targetY!,true);if(route.length)a.path=route;
+ }
+ /**
+  * A free step of `travel` units. Below one window blockedMs resets, as a unit that was only jostled has recovered. Once in recovery
+  * (at or past a window) only a step at half the unit's reference speed or better pays back one step of blocked time: a unit that
+  * backs off, creeps forward and is refused again keeps backing off instead of waiting out another window, and one that creeps on
+  * the spot, enclosed by idle units, still reaches the give-up. The reference is the lower of its speed and what its acceleration
+  * reaches by the middle of a waypoint hop (it stops at every waypoint), so slow-accelerating ships can pay back too.
+  */
+ private freed(a:Actor,dt:number,travel:number,speed:number){
+  const blocked=a.blockedMs??0;if(blocked<this.blockedWindow(a)){a.blockedMs=0;return;}
+  const reference=Math.min(speed,Math.sqrt(2*mobilityFor(a.kind).acceleration*WAYPOINT_HALF_HOP));
+  if(travel>=reference*.5*dt/1000)a.blockedMs=blocked-dt;
+ }
+ /**
+  * Back off: creep at half speed straight away from whatever the refused step would have run into, units and structures alike
+  * (the sum of the unit vectors from each of them), if that creep itself runs into nothing new. Moving away along that line
+  * cannot create contact with what it is leaving. Deterministic, no randomness, never a jump: one creep per simulation step.
+  */
+ private backOff(a:Actor,x:number,y:number,angle:number,dt:number){
+  let ax=0,ay=0;
+  for(const b of this.actors)if(this.startsOverlap(a,b,x,y,angle)||b.id!==a.id&&this.structureBlocks(b,x,y)){const d=Math.hypot(a.x-b.x,a.y-b.y)||1;ax+=(a.x-b.x)/d;ay+=(a.y-b.y)/d;}
+  const length=Math.hypot(ax,ay),creep=this.movementSpeed(a)*.5*dt/1000;if(length<1e-6||!(creep>0))return;
+  const nx=a.x+ax/length*creep,ny=a.y+ay/length*creep;
+  if(this.movementClear(a,nx,ny,a.angle)){a.x=nx;a.y=ny;}
  }
  private cellBlocked(x:number,y:number,kind:Kind,ignoreId:number){
   const domain=catalog[kind].domain;
@@ -148,8 +200,10 @@ export class GameEngine {
   if(domain==='naval') { if(y<710)return true; }
   else if(domain!=='aircraft'&&kind!=='amphibious'&&y>675)return true;
   if(domain==='aircraft')return false;
-  return this.actors.some(o=>o.id!==ignoreId&&!o.embarkedIn&&(catalog[o.kind].domain==='structure'||o.kind==='wall')&&Math.hypot(o.x-x,o.y-y)<(o.kind==='command'?48:o.kind==='wall'?22:34));
+  return this.actors.some(o=>o.id!==ignoreId&&this.structureBlocks(o,x,y));
  }
+ /** A structure or wall keeps ground units out of a circle around its centre. */
+ private structureBlocks(o:Actor,x:number,y:number){return !o.embarkedIn&&(catalog[o.kind].domain==='structure'||o.kind==='wall')&&Math.hypot(o.x-x,o.y-y)<(o.kind==='command'?48:o.kind==='wall'?22:34);}
  private findPath(a:Actor,tx:number,ty:number,dynamic=false){
   const blocked=(x:number,y:number)=>this.cellBlocked(x,y,a.kind,a.id)||(dynamic&&this.actors.some(b=>b.id!==a.id&&!b.embarkedIn&&b.hp>0&&catalog[b.kind].speed>0&&catalog[b.kind].domain!=='aircraft'&&overlaps({...a,x,y},b)));
   const step=32,cols=39,rows=28,sx=Math.max(0,Math.min(cols-1,Math.round(a.x/step))),sy=Math.max(0,Math.min(rows-1,Math.round(a.y/step)));let gx=Math.max(0,Math.min(cols-1,Math.round(tx/step))),gy=Math.max(0,Math.min(rows-1,Math.round(ty/step)));
@@ -161,7 +215,7 @@ export class GameEngine {
   while(open.length){const cur=open.pop()!,ck=key(cur.x,cur.y);if(closed.has(ck))continue;closed.add(ck);if(cur.x===gx&&cur.y===gy){const path:{x:number;y:number}[]=[];let k=ck;while(k!==key(sx,sy)){const [px,py]=k.split(',').map(Number);path.push({x:px*step,y:py*step});k=came.get(k)!;if(!k)break;}return path.length?path.reverse():[{x:gx*step,y:gy*step}];}for(const [dx,dy] of dirs){const nx=cur.x+dx,ny=cur.y+dy,nk=key(nx,ny);if(nx<0||ny<0||nx>=cols||ny>=rows||closed.has(nk))continue;const wx=nx*step,wy=ny*step;if(blocked(wx,wy))continue;if(dx&&dy&&(blocked(cur.x*step+dx*step,cur.y*step)||blocked(cur.x*step,cur.y*step+dy*step)))continue;const terrainCost=1/this.terrainFor(a.kind,wx,wy).speedFactor;if(!Number.isFinite(terrainCost))continue;const ng=cur.g+(dx&&dy?1.414:1)*terrainCost;if(ng>=(cost.get(nk)??Infinity))continue;cost.set(nk,ng);came.set(nk,ck);open.push({x:nx,y:ny,g:ng,f:ng+heuristic(nx,ny)},ng+heuristic(nx,ny));}}
   return [];
  }
- loadSelected(){const transports=this.actors.filter(a=>a.team==='blue'&&a.selected&&['apc','transport','landingCraft'].includes(a.kind));const passengers=this.actors.filter(a=>a.team==='blue'&&a.selected&&!transports.includes(a)&&!a.embarkedIn&&catalog[a.kind].domain==='infantry');let loaded=0;for(const t of transports){const cap=t.kind==='apc'?1:t.kind==='transport'?4:50;for(const p of passengers){if(t.cargoIds.length>=cap)break;if(p.embarkedIn||Math.hypot(p.x-t.x,p.y-t.y)>90)continue;delete p.formationId;p.path=undefined;p.targetX=undefined;p.targetY=undefined;p.velocity=0;p.embarkedIn=t.id;p.selected=false;t.cargoIds.push(p.id);loaded++;}}this.message=loaded?`${loaded} infantry unit(s) embarked.`:'No eligible infantry nearby, or transport capacity reached.';}
+ loadSelected(){const transports=this.actors.filter(a=>a.team==='blue'&&a.selected&&['apc','transport','landingCraft'].includes(a.kind));const passengers=this.actors.filter(a=>a.team==='blue'&&a.selected&&!transports.includes(a)&&!a.embarkedIn&&catalog[a.kind].domain==='infantry');let loaded=0;for(const t of transports){const cap=t.kind==='apc'?1:t.kind==='transport'?4:50;for(const p of passengers){if(t.cargoIds.length>=cap)break;if(p.embarkedIn||Math.hypot(p.x-t.x,p.y-t.y)>90)continue;delete p.formationId;this.clearOrder(p);p.velocity=0;p.embarkedIn=t.id;p.selected=false;t.cargoIds.push(p.id);loaded++;}}this.message=loaded?`${loaded} infantry unit(s) embarked.`:'No eligible infantry nearby, or transport capacity reached.';}
  unloadSelected(){let unloaded=0;for(const t of this.actors.filter(a=>a.team==='blue'&&a.selected&&['apc','transport','landingCraft'].includes(a.kind))){for(const id of t.cargoIds){const p=this.actors.find(a=>a.id===id);if(p){delete p.embarkedIn;p.x=t.x+28+(unloaded%3)*12;p.y=t.y+26+Math.floor(unloaded/3)*12;p.selected=true;unloaded++;}}t.cargoIds=[];}this.message=unloaded?`${unloaded} unit(s) disembarked.`:'Selected transports are empty.';}
  get power(){return this.powerGeneration-this.powerUse} get powerUse(){return this.teamPower('blue').use} get powerGeneration(){return this.teamPower('blue').generation} get powerOnline(){return this.teamPower('blue').online}
  has(k:Kind){return this.actors.some(a=>a.team==='blue'&&a.kind===k)}
@@ -198,9 +252,9 @@ export class GameEngine {
  }
  const caps=formationSpeedCaps(this.actors.filter(a=>a.hp>0&&!a.embarkedIn&&a.targetX!==undefined&&a.formationId!==undefined).map(a=>({id:a.id,formationId:a.formationId!,speed:this.movementSpeed(a),blockedMs:a.blockedMs??0})));
  for(const a of this.actors){if(a.embarkedIn)continue;if(a.targetX===undefined)delete a.formationId;const s=catalog[a.kind];if(a.fireLevel>0){a.hp-=dt/1000*a.fireLevel*3;a.fireLevel=Math.max(0,a.fireLevel-dt/1000*.035);}
- if(a.kind==='harvester'){const refinery=this.actors.filter(e=>e.team===a.team&&e.kind==='refinery').sort((u,v)=>Math.hypot(u.x-a.x,u.y-a.y)-Math.hypot(v.x-a.x,v.y-a.y))[0];if(a.cargo>=100||a.returningOre){if(refinery){a.returningOre=true;this.orderMove(a,refinery.x+54,refinery.y+36);if(Math.hypot(a.x-refinery.x,a.y-refinery.y)<88){if(a.team==='blue')this.credits+=Math.round(a.cargo*2);else this.enemyCredits+=Math.round(a.cargo*2);this.message=`ORE DELIVERY // ${Math.round(a.cargo)} units processed for ${Math.round(a.cargo*2)} credits.`;a.cargo=0;a.returningOre=false;a.oreFieldId=undefined;a.targetX=undefined;a.targetY=undefined;a.path=undefined;}}}else{let field=this.oreFields.find(f=>f.id===a.oreFieldId&&f.remaining>0);if(!field){field=this.oreFields.filter(f=>f.remaining>0).sort((u,v)=>Math.hypot(u.x-a.x,u.y-a.y)-Math.hypot(v.x-a.x,v.y-a.y))[0];if(field){a.oreFieldId=field.id;}}if(field&&Math.hypot(a.x-field.x,a.y-field.y)>=38)this.orderMove(a,field.x,field.y);if(field&&Math.hypot(a.x-field.x,a.y-field.y)<38){a.targetX=undefined;a.targetY=undefined;a.path=undefined;const mined=Math.min(field.remaining,100-a.cargo,dt*.018);field.remaining-=mined;a.cargo+=mined;if(field.remaining<=0){a.oreFieldId=undefined;this.message='ORE DEPOSIT DEPLETED // Harvester searching for another field.';}}}}
+ if(a.kind==='harvester'){const refinery=this.actors.filter(e=>e.team===a.team&&e.kind==='refinery').sort((u,v)=>Math.hypot(u.x-a.x,u.y-a.y)-Math.hypot(v.x-a.x,v.y-a.y))[0];if(a.cargo>=100||a.returningOre){if(refinery){a.returningOre=true;this.orderMove(a,refinery.x+54,refinery.y+36);if(Math.hypot(a.x-refinery.x,a.y-refinery.y)<88){if(a.team==='blue')this.credits+=Math.round(a.cargo*2);else this.enemyCredits+=Math.round(a.cargo*2);this.message=`ORE DELIVERY // ${Math.round(a.cargo)} units processed for ${Math.round(a.cargo*2)} credits.`;a.cargo=0;a.returningOre=false;a.oreFieldId=undefined;this.clearOrder(a);}}}else{let field=this.oreFields.find(f=>f.id===a.oreFieldId&&f.remaining>0);if(!field){field=this.oreFields.filter(f=>f.remaining>0).sort((u,v)=>Math.hypot(u.x-a.x,u.y-a.y)-Math.hypot(v.x-a.x,v.y-a.y))[0];if(field){a.oreFieldId=field.id;}}if(field&&Math.hypot(a.x-field.x,a.y-field.y)>=38)this.orderMove(a,field.x,field.y);if(field&&Math.hypot(a.x-field.x,a.y-field.y)<38){this.clearOrder(a);const mined=Math.min(field.remaining,100-a.cargo,dt*.018);field.remaining-=mined;a.cargo+=mined;if(field.remaining<=0){a.oreFieldId=undefined;this.message='ORE DEPOSIT DEPLETED // Harvester searching for another field.';}}}}
  const previousX=a.x,previousY=a.y;
- if(a.targetX!==undefined){const waypoint=a.path?.[0]??{x:a.targetX,y:a.targetY!},dx=waypoint.x-a.x,dy=waypoint.y-a.y,d=Math.hypot(dx,dy),speed=Math.min(this.movementSpeed(a),caps.get(a.id)??Infinity);if(speed>0&&d<speed*dt/1000+3&&this.movementClear(a,waypoint.x,waypoint.y,a.angle)){a.x=waypoint.x;a.y=waypoint.y;a.velocity=0;if(a.path?.length)a.path.shift();if(!a.path?.length){a.targetX=undefined;a.targetY=undefined;a.path=undefined;delete a.formationId;}}else if(speed){const motion=integrateMotion({x:a.x,y:a.y,angle:a.angle,velocity:a.velocity??0},waypoint,speed,a.kind,dt);if(this.movementClear(a,motion.x,motion.y,motion.angle)){a.x=motion.x;a.y=motion.y;a.velocity=motion.velocity;a.blockedMs=0;}else{a.velocity=0;a.blockedMs=(a.blockedMs??0)+dt;if(a.blockedMs>=1200+(a.id%5)*120){a.blockedMs=0;const route=this.findPath(a,a.targetX!,a.targetY!,true);if(route.length)a.path=route;}}if(this.movementClear(a,a.x,a.y,motion.angle))a.angle=motion.angle;}}
+ if(a.targetX!==undefined){const waypoint=a.path?.[0]??{x:a.targetX,y:a.targetY!},dx=waypoint.x-a.x,dy=waypoint.y-a.y,d=Math.hypot(dx,dy),speed=Math.min(this.movementSpeed(a),caps.get(a.id)??Infinity);if(speed>0&&d<speed*dt/1000+3&&this.movementClear(a,waypoint.x,waypoint.y,a.angle)){a.x=waypoint.x;a.y=waypoint.y;a.velocity=0;this.freed(a,dt,Infinity,speed);if(a.path?.length)a.path.shift();if(!a.path?.length){this.clearOrder(a);delete a.formationId;}}else if(speed){const motion=integrateMotion({x:a.x,y:a.y,angle:a.angle,velocity:a.velocity??0},waypoint,speed,a.kind,dt);if(this.movementClear(a,motion.x,motion.y,motion.angle)){this.freed(a,dt,Math.hypot(motion.x-a.x,motion.y-a.y),speed);a.x=motion.x;a.y=motion.y;a.velocity=motion.velocity;}else{this.refused(a,motion.x,motion.y,motion.angle,dt);}if(this.movementClear(a,a.x,a.y,motion.angle))a.angle=motion.angle;}}
  if(s.domain==='vehicle'){a.travelDistance=(a.travelDistance??0)+Math.hypot(a.x-previousX,a.y-previousY);if(a.targetX===undefined)a.velocity=0;a.fuel=Math.max(0,a.fuel-dt/1000*Math.abs(a.velocity??0)/Math.max(1,s.speed)*.12);const depot=this.actors.find(e=>e.team===a.team&&e.kind==='repair'&&this.isPowered(e)&&Math.hypot(e.x-a.x,e.y-a.y)<105);if(depot){a.fuel=Math.min(100,a.fuel+dt/1000*3);a.ammo=Math.min(a.maxAmmo,a.ammo+dt/1000*2);a.secondaryAmmo=Math.min(a.maxSecondaryAmmo,a.secondaryAmmo+dt/1000*.8);}}
  if(s.domain==='aircraft'){a.fuel=Math.max(0,a.fuel-dt/1000*.32);if((a.fuel<22||(a.ammo<=0&&a.secondaryAmmo<=0))&&a.kind!=='transport'){const base=this.actors.filter(e=>e.team===a.team&&e.kind==='airfield').sort((u,v)=>Math.hypot(u.x-a.x,u.y-a.y)-Math.hypot(v.x-a.x,v.y-a.y))[0];if(base){a.targetX=base.x;a.targetY=base.y;a.path=[{x:base.x,y:base.y}];}}const field=this.actors.find(e=>e.team===a.team&&e.kind==='airfield'&&Math.hypot(e.x-a.x,e.y-a.y)<90);if(field){a.fuel=Math.min(100,a.fuel+dt/1000*2.2);a.ammo=Math.min(a.maxAmmo,a.ammo+dt/1000*1.4);a.secondaryAmmo=Math.min(a.maxSecondaryAmmo,a.secondaryAmmo+dt/1000*.45);}}
  else if(a.maxAmmo+a.maxSecondaryAmmo>0&&a.ammo<=0&&a.secondaryAmmo<=0){const supportKind=s.domain==='naval'?'shipyard':'repair';const support=this.actors.filter(e=>e.team===a.team&&e.kind===supportKind&&this.isPowered(e)).sort((u,v)=>Math.hypot(u.x-a.x,u.y-a.y)-Math.hypot(v.x-a.x,v.y-a.y))[0];if(support&&Math.hypot(support.x-a.x,support.y-a.y)<105){a.ammo=Math.min(a.maxAmmo,a.ammo+dt/1000*2.5);a.secondaryAmmo=Math.min(a.maxSecondaryAmmo,a.secondaryAmmo+dt/1000*.8);}else if(support){this.orderMove(a,support.x+36,support.y+24);}}

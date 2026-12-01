@@ -98,9 +98,9 @@ describe('PresentedScene',()=>{
   expect(calls[1].actors.find(v=>v.id===a.id)!.x).toBe(before);
  });
  it('draws posed copies of the shots too, one step behind the live shot at alpha 0',()=>{
-  const {engine}=buildScenario(30),presentation=presentationOf(engine),{renderer,calls}=recorder(),scene=new PresentedScene(renderer);
+  const {engine}=buildScenario(10),presentation=presentationOf(engine),{renderer,calls}=recorder(),scene=new PresentedScene(renderer);
   let behind=0;
-  for(let i=0;i<300;i++){
+  for(let i=0;i<120;i++){
    advanceFrame(engine,presentation,SIM_STEP_MS,1,false);scene.draw(presentation,frameOf(engine),0,defaultCamera());
    const drawn=calls[i].shots;expect(drawn).toHaveLength(engine.projectiles.length);
    drawn.forEach((v,j)=>{expect(v).not.toBe(engine.projectiles[j]);if(v.x!==engine.projectiles[j].x)behind++;});

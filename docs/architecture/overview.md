@@ -59,7 +59,7 @@ without being restarted.
 3. Logistics vehicles restock at depots and pick a vehicle to service.
 4. Compute formation speed caps (slowest member sets the pace).
 5. For every actor: fire damage, harvester behaviour, movement along its A*
-   path (with collision checks and blocked-route replanning), fuel and
+   path (with collision checks, back-off and blocked-route replanning), fuel and
    ammunition use and resupply, service experience and promotion, engineer
    capture, repair-depot healing, medic healing, then target acquisition and
    firing.

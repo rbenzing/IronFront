@@ -123,6 +123,17 @@ gate, and one entry per framework lesson. The orchestrator is the only writer.
 - **Choices to confirm with the owner (backlog D3):** "version 3 only" rather than "or any later version" (the narrower grant can be widened later by the copyright holder; the wider one cannot be withdrawn); the copyright line names "the IRONFRONT authors".
 - **Compatibility checked by reading `package.json`:** runtime dependencies are React and React DOM (MIT); development tools are MIT or Apache-2.0. The asset policy (CC0 and CC-BY only, ADR-0024) is unaffected.
 
+### WP-033 — Units with a move order do not stand still for a minute — accepted 2026-12-01
+
+- **By** game-developer; one remediation (R1). Root cause: two vehicles touching with under one unit of gap refuse every translate and every pivot, and re-planning cannot help. Rule: blocked time is net; after one window a refused step also backs off at half speed; each window re-plans; at four windows the order is dropped, with a message for the player's non-harvester units.
+- **Code review (code-reviewer): fail, closed by R1.** 36 mutants, 9 green; majors: back-off from structures untested, arrival reset untested, and the waypoint orbit (pre-existing, 393 of 704 lone mainTank starts 4–14 units from a waypoint never finish) — split out as WP-035. Collision early-exit proven exact on 65,529 poses; dynamic path searches in the harvester jam 314 → 15.
+- **QA (qa-expert): pass-with-notes.** Group moves, old → new: 12 tanks over open ground 8 → 12 arrive; through a 36-wide gap 3 → 12; 20 tanks through an 18–26 wide gap 2 arrive and 18 jam for ever → 14 arrive and 6 drop the order (major: silently — R1 added the message). The enemy's fall to 0–1 units is the player's army working, traced step by step. No pass-through. The implementer's rewritten `stuck` invariant was unnecessary (the old check flags nothing on the new engine); replaced with QA's stronger one: no improvement of the best distance to the target for 1,200 steps.
+- **Known defect recorded:** the stronger invariant catches a harvester circling a waypoint on seed 5; asserted with `it.fails` (`KNOWN_DEFECTS`) until WP-035.
+- **Orchestrator checks:** three further mutants on R1 (message for red too; `clearOrder` keeps blocked time; give-up at 40 windows) all red. `enemyEconomy.test.ts` now holds the idle player's HQ at full health (red's freed tank otherwise wins at about step 7,500).
+- **Gate:** isolated copy of commit f641a93 plus this package (the licence commit that followed changes no code): lint exit 0; fast suite 272 tests in 38 files; long battle 66 (one expected failure); build exit 0. Long-battle credits earned: seed 1 600 → 5,400; seed 5 600 → 4,800; seed 3 funded 2,000 → 2,600. Benchmarks alternated with the previous commit, no difference beyond spread (`performance.md`).
+- **Two older tests made cheap in the same commit:** `interpolation.test.ts` and `presentation.test.ts` each ran a 60-unit battle for 200–300 steps (about 3.3 s) and timed out at 5 s under load; now 10 units per team for 120 steps (0.12 s and 0.17 s), same assertions.
+- **Docs:** documentation-engineer (mobility design page, overview, testing, roadmap known issues, changelog).
+
 ## Framework notes
 
 Lessons about the orchestration itself: bad assignments, contract defects,
