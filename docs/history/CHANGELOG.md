@@ -16,6 +16,33 @@ the [roadmap](../roadmap.md).
 
 ---
 
+## Unreleased — lint gate, production failures made visible, dead code removed
+
+- **Lint gate:** `npm run lint` runs ESLint 9 with a flat config
+  (`eslint.config.js`): JS and TypeScript recommended rules, the two classic
+  react-hooks rules, and the [ADR-0001](../adr/0001-simulation-is-plain-typescript-independent-of-react-and-rendering.md)
+  import boundary for `src/game/`, with one exempt test file. `npm run check`
+  runs lint, tests, the strict type check and the production build. The React
+  Compiler purity rules are not yet adopted.
+- **Production orders never fail silently:** outside sandbox, ordering a unit
+  whose producing building is missing is refused with "Requires <building>." and
+  no credits are taken. If the producer is lost while its unit is at the head of
+  the production queue, the item is removed and its full cost refunded, with a
+  message, even during a brownout. "Ready for deployment" appears only when a
+  unit spawns. Loading a save drops production-queue entries that are not
+  producible units. Save schema unchanged (11).
+- **Dead code removed:** `armorAspectMultiplier` and its test, the unused Canvas
+  2D `drawPlatformModel`, and three unused locals in `MeshWorld.ts`. The save
+  and camera handlers in `App.tsx` and `World.tsx` are stable callbacks listed in
+  their effects' dependencies. No behaviour change.
+- **Validation:** `npm run check` passes: `eslint .` reports 0 problems; 140
+  Vitest tests in 29 files pass, including 23 in the new `production.test.ts`;
+  strict `tsc -b` and `vite build` pass. Browser check with Playwright on the dev
+  server: new campaign starts, WebGL 2 battlefield draws, Ctrl+S saves, wheel zoom
+  and arrow-key pan work, no console errors. No long play-test.
+
+---
+
 ## Unreleased — interface overhaul, explored terrain and sandbox
 
 - **Layout:** the command interface fits a 1280×1024 screen with no page scroll;

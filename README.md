@@ -86,8 +86,10 @@ or code.
 ```bash
 npm install
 npm run dev        # Vite dev server — open the URL it prints
+npm run lint       # ESLint
 npm test           # Vitest suite
 npm run build      # strict type check, then production build
+npm run check      # lint, tests and build together
 ```
 
 ---
@@ -123,6 +125,7 @@ src/
   ui/        React shell, WebGL 2 renderer, camera, picking, effects
   main.tsx   mounts the app
 docs/        architecture · decision records · game design · roadmap · history
+orchestration/ development state for the agent workflow — backlog, protocol, log
 ```
 
 **Hard rule:** `src/game/` never imports from `src/ui/` or React. See

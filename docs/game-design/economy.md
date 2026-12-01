@@ -84,11 +84,15 @@ The build menu is split into tabs by domain, but the queue is shared: a ship at
 the head of the queue holds up the infantry behind it.
 
 An order is refused when credits are short or a prerequisite is missing (see the
-**Requires** column in [units](units.md)). Aircraft and ships also need an Air
-Command or Naval Yard to exist when ordered.
+**Requires** column in [units](units.md)). Outside sandbox, it is also refused
+when its producing building does not exist, with `Requires <building>.` and no
+credits taken. Infantry need a Training Barracks, vehicles a Vehicle Works,
+aircraft an Air Command and ships a Naval Yard.
 
-Known issue: if the producing building is destroyed before an item completes,
-the item is consumed without spawning. See the [roadmap](../roadmap.md).
+The producing building is checked on every simulation step, including during a
+brownout. If the head of the queue has lost its producer, the item is removed and
+its full cost is refunded, and the message says so. A unit is announced as ready
+for deployment only when it has spawned.
 
 ## Construction
 

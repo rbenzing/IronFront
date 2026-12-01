@@ -10,7 +10,7 @@ together at run time.
 | ------ | ---- | ---------- |
 | `engine.ts` | `GameEngine`: actors, the unit `catalog`, engagement rules (`canEngage`, `weaponMultiplier`), economy and power, build queue and placement, line laying, A* pathfinding, movement, vision and fog queries, harvesting, combat resolution, enemy planner, campaign progression, save/restore | every other `game/` module |
 | `combat.ts` | Weapon profiles, ammunition loadouts, armor ratings, impact zones, penetration, subsystem damage, projectile creation and flight | types from `engine.ts` |
-| `physics.ts` | Mobility envelopes (acceleration, turn rate, reverse ratio) per chassis class; `integrateMotion`; `armorAspectMultiplier` (tested, not used by the engine — combat uses `combat.ts` instead) | types from `engine.ts` |
+| `physics.ts` | Mobility envelopes (acceleration, turn rate, reverse ratio) per chassis class; `integrateMotion` | types from `engine.ts` |
 | `terrain.ts` | Terrain layouts (`IRON_VALLEY`, seeded `randomTerrain`) and the active layout (`setTerrain`); elevation field, slope, terrain classification, chassis traction | types from `engine.ts` |
 | `weather.ts` | Rain/wind cycle from simulation time; wet-ground mobility; rain visibility factor | types only |
 | `geometry.ts` | Game-scale footprints derived from platform dimensions, oriented-box overlap, terrain line of sight, ride factor | `platforms.ts`, `terrain.ts` |
@@ -43,7 +43,7 @@ types from `engine.ts`, so there are no runtime import cycles.
 | `Shadow.ts` | Orthographic light-space matrix enclosing the map | none |
 | `Environment.ts` | Deterministic decorative vegetation; re-exports `weatherAt` | `game/terrain.ts`, `game/weather.ts` |
 | `Suspension.ts` | Visual running-gear travel from terrain height plus speed vibration | `Camera.ts` |
-| `PlatformModels.ts` | `platformModelScale` (dimension-derived proportions) and `drawPlatformModel`, a Canvas 2D silhouette painter left over from the removed Canvas renderer. Only `platformModelScale` is still referenced, by a test. | `game/platforms.ts` |
+| `PlatformModels.ts` | `platformModelScale`: dimension-derived model proportions, used by the test `game/modelScale.test.ts` | `game/platforms.ts` |
 
 How these pieces behave for the player is described in the
 [UI design](../ui/README.md).
@@ -57,10 +57,12 @@ Tests sit beside the code as `*.test.ts`. See the
 
 | File | Purpose |
 | ---- | ------- |
-| `package.json` | Scripts `dev`, `build` (`tsc -b && vite build`), `preview`, `test` (`vitest run`); React 19, Vite 6, Vitest 3, TypeScript 5.8 |
+| `package.json` | Scripts `dev`, `build` (`tsc -b && vite build`), `preview`, `test` (`vitest run`), `lint` (`eslint .`), `check` (lint, test, build); React 19, Vite 6, Vitest 3, ESLint 9, TypeScript 5.8 |
+| `eslint.config.js` | ESLint 9 flat config: JS and TypeScript recommended rules, two react-hooks rules, and the ADR-0001 import boundary for `src/game/` (one exempt test file) |
 | `vite.config.ts` | Vite with the React plugin; no other configuration |
 | `tsconfig.json` | Strict TypeScript, ES2022, bundler resolution, `noEmit` |
 | `index.html` | Page shell with `#root` |
 | `src/style.css` | All styling for the shell |
 
-There is no lint configuration, no CI and no git remote in this working copy.
+There is no CI and no git remote in this working copy. Lint status is in the
+[roadmap](../roadmap.md).

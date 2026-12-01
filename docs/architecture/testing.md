@@ -25,9 +25,10 @@ The suite tests two kinds of thing:
 | Combined-arms operations | `src/game/operations.test.ts` | embark/disembark; aircraft state and transport manifests in saves; ground A* waypoints and water-only naval orders; engineer capture and depot repair; drag selection and formation destinations; fog of war and radar; weapon effectiveness by target class; ore mining, refinery delivery, brownout; save migration |
 | Construction | `src/game/placement.test.ts` | line laying (prepaid first segment, skipped obstructions, unfunded remainder), single placement, refunds, invalid-site messages, area selection |
 | Combat | `src/game/combat.test.ts` | ammunition profiles, impact zones, penetration, subsystem damage by aspect, guided projectile flight, rear hit damaging the engine in a live engine |
+| Production | `src/game/production.test.ts` | orders refused with "Requires …" when the producing building is missing (no credits taken); queue head cancelled and refunded when its producer is lost, including during a brownout; "ready for deployment" only when a unit spawns; sandbox ordering unchanged; corrupt queue entries dropped on load |
 | Regressions | `src/game/completion.test.ts` | enemy construction funds reserved and persisted; victory recorded once and next battle allowed; passengers removed with a destroyed carrier |
 | Careers | `src/game/career.test.ts` | full rank ladder, attribute growth, medals |
-| Physics | `src/game/physics.test.ts` | mobility envelopes, acceleration and turn limit, Abrams front vs rear protection |
+| Physics | `src/game/physics.test.ts` | mobility envelopes, acceleration and turn limit |
 | Terrain | `src/game/terrain.test.ts` | terrain zones, chassis mud response, amphibious water access, slope cost, aircraft independence |
 | Weather | `src/game/weather.test.ts` | wet-ground mobility by chassis and surface; weather follows the persisted simulation clock |
 | Geometry | `src/game/geometry.test.ts` | relative dimensions, overlap, ridge line of sight, aircraft ride |
@@ -73,8 +74,11 @@ so this page does not go stale.
 Before finishing a change, run:
 
 ```bash
-npm test          # Vitest suite
-npm run build     # tsc -b (strict type check) then vite build
+npm run check     # lint, Vitest suite, strict type check, production build
 ```
 
-There is no lint script yet; adding one is on the [roadmap](../roadmap.md).
+`npm run check` is `npm run lint && npm test && npm run build`. Lint is
+`eslint .` with the configuration in `eslint.config.js`; it includes the
+[ADR-0001](../adr/0001-simulation-is-plain-typescript-independent-of-react-and-rendering.md)
+import rule for `src/game/`. The React Compiler purity rules are not yet enabled
+([roadmap](../roadmap.md)).

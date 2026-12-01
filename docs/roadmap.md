@@ -9,19 +9,46 @@ IRONFRONT is an actively developed prototype, not a finished RTS. Aircraft,
 cargo, mining and power-grid rules are foundational implementations that still
 need extensive playtesting.
 
-## Status — 2026-11-30
+## GA target
+
+Stated by the project owner on 2026-12-01. This is the destination the
+outstanding work below is ordered toward; none of it describes the game today.
+
+> Production quality comparable to *Bellwright*, with modern (2020+) warfare
+> vehicles, ships and aircraft, on large landscape maps where even cities can be
+> built with roads, and where the player builds bases to fight a computer
+> opponent.
+
+*Bellwright* is named only as a quality bar. IRONFRONT stays an original game.
+
+| GA needs | Today | Distance |
+|---|---|---|
+| A large landscape map | One 1240 × 900 map; the world size is a constant shared by camera, terrain and renderer; overhead orthographic camera | World size as data, terrain and rendering in chunks, a spatial index, pathfinding that scales, fog at scale |
+| A computer opponent worth fighting | A fixed build order that sends vehicles at the HQ | A strategic economy, a tactical planner, difficulty levels |
+| Cities and roads | Roads, walls and conduits as line infrastructure; no civilian structures | A road network the simulation routes on; city structures; rules for building them |
+| A modern 2020+ roster | 48 types, many modelled on named platforms; carrier and submarine roles incomplete | Roster audit by era; the missing roles |
+| Visual quality of a current 3D title | Procedural geometry ([ADR-0005](adr/0005-equipment-meshes-are-procedural-game-scale-geometry-from-public-dimensions.md)) in a hand-written WebGL 2 renderer ([ADR-0004](adr/0004-the-battlefield-renders-only-in-native-webgl2.md)) | The largest gap, and it depends on two undecided questions: the platform, and where the art comes from |
+| Release-grade stability | A prototype: no determinism, no long-battle or browser tests, no performance budgets, no CI | The engineering items below |
+
+Multiplayer is not part of this target; the opponent is the computer.
+
+The milestone order and the questions that need the owner's decision are kept in
+[orchestration/backlog.md](../orchestration/backlog.md).
+
+## Status — 2026-12-01
 
 | Check | Result |
 |---|---|
-| `npm test` (Vitest 3) | **118 tests in 28 files, all passing** |
-| Strict type check (`tsc -p . --noEmit`) | passes |
+| `npm run check` (lint, tests, strict type check, bundle) | passes |
+| `npm test` (Vitest 3) | **140 tests in 29 files, all passing** |
+| Strict type check (`tsc -b`) | passes |
 | Production bundle (`vite build`) | builds |
-| Browser / GPU play-test | interface flows checked with Playwright at 1280×1024 and 1920×1080 (see [UI verification](ui/README.md#verification)); no long play-test |
-| Lint | no lint script or configuration exists |
+| Lint (`npm run lint`, ESLint 9 flat config) | passes, 0 problems. Enforces JS and TypeScript recommended rules, the two classic react-hooks rules, and the [ADR-0001](adr/0001-simulation-is-plain-typescript-independent-of-react-and-rendering.md) import boundary for `src/game/` (one exempt test file). The React Compiler purity rules are not adopted. |
+| Browser / GPU play-test | Playwright against the dev server, 2026-12-01: new campaign starts, WebGL 2 battlefield draws, Ctrl+S saves, wheel zoom and arrow-key pan work, no console errors. No long play-test. Earlier interface checks at 1280×1024 and 1920×1080 are in [UI verification](ui/README.md#verification). |
 | CI, git remote, releases, licence | none |
 
 Most build notes in the changelog say the official test run and production build
-could not be performed at the time. As of this date both run locally.
+could not be performed at the time. As of this date all of the above run locally.
 
 ## Known issues
 
@@ -31,8 +58,6 @@ plan.
 | Issue | Where |
 |---|---|
 | **Pontoon bridges do nothing.** They can be built, but ground units still cannot enter water. Engineers are described as repairing bridges; that does not exist either. | `engine.ts` `cellBlocked`, catalog |
-| **A produced unit can vanish.** If its producing building is destroyed before the item completes, the item is removed from the queue, the "ready for deployment" message still appears, and nothing spawns. Credits are not refunded. | `engine.ts` `step` |
-| **Silent refusal** when ordering an aircraft or ship whose prerequisite is met but whose Air Command / Naval Yard is missing (for example a cruiser with a Research Lab but no Naval Yard). No credits are taken, but no message is shown. | `engine.ts` `buy` |
 | **Landing craft unload onto water.** There are no beaching rules; passengers appear beside the craft wherever it is. | `engine.ts` `unloadSelected` |
 | **Ships can never reach the shoreline.** Naval traction defines a shoreline value, but ships are hard-blocked north of `y = 710`, below the shore band. | `engine.ts`, `terrain.ts` |
 | **Carrier and submarine flavour text over-promises.** The carrier has no air operations; the submarine has no stealth. | catalog |
@@ -41,7 +66,11 @@ plan.
 | **Career fields never updated:** `deployments` is always 1, `assists` always 0. Discipline is awarded to blue units only. | `progression.ts`, `engine.ts` |
 | **Fog and explored-ground marking ignore line of sight**, so the screen can look clearer than detection near ridges. | `engine.ts`, `MeshWorld.ts` |
 | **The engine step is not deterministic** (variable `dt`, `Math.random` in spawn offsets and medic healing), which rules out replays and state-hash tests. | `App.tsx`, `engine.ts` |
-| **Dead code:** `armorAspectMultiplier` (`physics.ts`) and `drawPlatformModel` (`PlatformModels.ts`) are referenced only by tests or nothing; the harvester's weapon profile is never used (range 0); `reverseRatio` is defined but units never reverse. | as named |
+| **Unused paths:** the harvester's weapon profile is never fired (catalog range 0), yet the unit card shows it through `weaponProfile`; `reverseRatio` is defined but units never reverse; `platformModelScale` is referenced only by `modelScale.test.ts`. | `combat.ts`, `UnitCard.tsx`, `physics.ts`, `PlatformModels.ts` |
+| **The enemy build queue can stall.** `advanceEnemyQueue` returns without removing the job when `enemySite` finds no free site. Found by reading the code; not reproduced. | `engine.ts` `advanceEnemyQueue` |
+| **One message slot.** The engine holds a single `message`, so a production notice can be overwritten by combat messages in the same step. | `engine.ts` `message` |
+| **Build cards stay enabled without their producer.** A card is locked only for prerequisites and credits, so clicking one when its producing building is missing yields the "Requires …" message instead of being disabled. | `App.tsx` build grid |
+| **Vulnerable development toolchain.** `npm audit` reports 3 advisories (1 moderate, 2 critical) in `@vitest/mocker` and `tinypool`, part of the Vitest 3 toolchain. Fixing needs a Vitest major upgrade. Development only; not shipped. | `package.json` |
 
 ## Outstanding work
 
@@ -91,7 +120,9 @@ the build history, grouped by area. Not prioritised or scheduled.
 - Broader automated gameplay coverage, especially long-running battles.
 - A browser smoke test that at least creates the WebGL 2 context and draws a
   frame.
-- A lint script, CI, a git remote and a chosen licence.
+- CI, a git remote and a chosen licence.
+- Adopting the React Compiler purity rules of `eslint-plugin-react-hooks` (not yet enabled: about 45 findings, mostly ref access during render in `App.tsx` and `World.tsx`).
+- Upgrading Vitest to a major version that clears the `npm audit` advisories listed under known issues.
 - Continue splitting `engine.ts` (economy, AI, pathfinding, campaign and
   persistence still live in it).
 
