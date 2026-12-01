@@ -9,35 +9,34 @@ under 40 lines; detail belongs in [backlog.md](backlog.md) and [log.md](log.md).
 
 ## Last verified state
 
-- Last full `npm run check` exit 0 was at commit 13a124f (WP-032): fast suite
-  249 tests in 35 files, long battle 66 tests, strict build.
-- Accepted and committed: WP-001, 002, 008, 003a, 003b, 004, 005, 027, 032;
-  designs WP-041 (3D engine) and WP-042 (art sourcing). Briefs in `briefs/`.
-- Owner decisions P1–P3 answered; Blender 5.3 installed and verified headless.
+- `npm run check` exit 0 on an isolated copy at commit a765e4c (WP-045): lint
+  clean, 257 tests in 37 files, long battle 66, strict build.
+- Accepted and committed: WP-001, 002, 008, 003a, 003b, 004, 005, 027, 032,
+  044, 045; designs WP-041, 042, 043 (briefs in `briefs/`).
+- Owner decisions P1–P3 answered; Blender 5.3 installed, headless verified.
 
-## In flight — the tree is NOT quiet; several agents share it
+## In flight — the tree is NOT quiet; agents share it
 
-| Package | Agent | Touches |
+| Package | State | Touches |
 |---|---|---|
-| WP-033 stuck units | game-developer | `src/game/engine.ts`, `longBattle.test.ts`, `determinism.test.ts`, new `movement.test.ts` |
-| WP-045 projection as one matrix | game-developer | `src/ui/MeshWorld.ts`, `Camera.ts`, `MeshPicking.ts`, new `src/render/math.ts` |
-| WP-048 asset pipeline | tooling-engineer | new `src/render/glb*`, `assets/`, `tools/assets/`, `public/models/`, one `package.json` script |
-| WP-044 ADR-0023, ADR-0024 | documentation-engineer | `docs/adr/`, roadmap "Rendering and presentation" |
-| WP-043 architecture check | architect-reviewer | read-only |
+| WP-033 stuck units | code review failed (3 major: untested structure back-off, untested arrival reset, waypoint orbit is separate); QA review pending; then WP-033-R1 | `src/game/engine.ts`, `movement.test.ts`, `longBattle.test.ts`, `determinism.test.ts`, `enemyEconomy.test.ts` |
+| WP-048 asset pipeline | security review failed; WP-048-R1 with the implementer (findings B1, M1–M5, m1–m6) | `src/render/glb*`, `assetBudgets*`, `assets/`, `tools/assets/`, `public/models/`, `package.json` |
+| WP-046 frame plan | implementing | `src/ui/MeshWorld.ts`, new `src/render/plan.ts`, `gl.ts`; moves pure renderer modules into `src/render/` |
 
-If the session ended first: `git status`, sort the changes by the table above,
-and judge each against its contract (acceptance lists are in the backlog titles
-and the briefs). Nothing in flight is accepted.
+Nothing in flight is accepted. Review reports are not on disk: if the session
+ended, re-run the reviews (contracts follow `protocol.md`; reviewers mutate in
+a copy under TEMP).
 
 ## Next action
 
-1. Accept each package as it reports: diff against contract, independent
-   review, then one full `npm run check` when the tree is quiet. WP-045 also
-   needs a browser comparison against a `git worktree` of the previous commit.
-2. Then: WP-046 (frame plan), WP-034 (re-pathing cliff), WP-028, WP-013.
-3. `ready` but they change `node_modules`, run alone: WP-012, WP-017.
-4. Five packages accepted since the last retrospective is due: have
-   `knowledge-synthesizer` review `log.md`.
+1. Accept each package from an isolated copy (`git archive HEAD` + its files +
+   a `node_modules` junction; see `log.md` framework notes). WP-046 also needs
+   the two-renderer pixel comparison in a browser.
+2. New defect to schedule: units circle a waypoint forever (393 of 704 lone
+   mainTank starts 4–14 units from a waypoint; predates WP-033).
+3. Then WP-047 (perspective camera), WP-056 (city generator), WP-034, WP-028,
+   WP-013. `node_modules` changers run alone: WP-012, WP-017.
+4. Retrospective overdue: `knowledge-synthesizer` on `log.md`.
 
 ## Open questions for the owner
 
