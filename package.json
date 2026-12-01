@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "test": "vitest run",
+    "bench": "vitest bench --run",
     "lint": "eslint . --max-warnings 0",
     "check": "npm run lint && npm test && npm run build"
   },
