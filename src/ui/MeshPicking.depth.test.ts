@@ -1,9 +1,9 @@
 import {describe,it,expect} from 'vitest';
 import {GameEngine,type Actor} from '../game/engine';
-import {visibleParts} from './MeshLOD';
-import {transformPart,type Vec} from './EquipmentMeshes';
+import {visibleParts} from '../render/MeshLOD';
+import {transformPart,type Vec} from '../render/EquipmentMeshes';
 import {pickMesh} from './MeshPicking';
-import {defaultCamera,projectPoint,surfaceHeight,type Camera} from './Camera';
+import {defaultCamera,projectPoint,surfaceHeight,type Camera} from '../render/Camera';
 
 /** Oracle: the pre-matrix pick, with the legacy closed-form projection and "highest world Z wins". */
 function legacyPick(actors:Actor[],x:number,y:number,c:Camera,time:number,tie=0){

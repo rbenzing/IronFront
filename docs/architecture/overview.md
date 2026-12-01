@@ -10,7 +10,8 @@ click becomes a simulation order. For where each file lives see the
 ```
 src/
   game/   simulation — plain TypeScript, no React, no DOM, no WebGL
-  ui/     presentation — React shell, WebGL 2 renderer, input, camera
+  ui/     presentation — React shell, input, the renderer's shell, picking
+  render/ the 3D engine — frame plan, WebGL 2 layer, camera, meshes, lighting
   main.tsx  mounts <App/> into #root
 ```
 
@@ -115,8 +116,10 @@ App.tsx re-renders every frame
 World.tsx copies props into refs; its render loop calls PresentedScene.draw
    │  poses the actors and shots at alpha into the scene's own lists
    ▼
-MeshWorld.ts draw(): build per-frame geometry (fog cells, projectiles,
-ore, articulated part poses) → shadow depth pass → main lit pass
+MeshWorld.ts draw(): advance particles, then
+render/plan.ts planFrame(): build per-frame geometry (fog cells, projectiles,
+ore, articulated part poses) and the batches of every pass, with counts
+→ render/gl.ts execute(): shadow depth pass → main lit pass
 (static terrain buffer, instanced equipment, dynamic geometry)
 → transparent particle batches → screen-aligned tactical overlays
 ```
@@ -146,7 +149,7 @@ All battlefield input arrives at the `<canvas>` in `World.tsx`. The
 | LMB drag | marquee in screen space → `onAreaSelect` → `engine.selectInArea` with a screen-space containment test, so camera rotation is respected |
 | LMB in placement mode | `onPlace` → `engine.place`; dragged with a line kind → `onPlaceLine` → `engine.placeLine` |
 | RMB | `onCommand` → `engine.command` (formation move / engage); in placement mode → `engine.cancelPlacement` |
-| Wheel, middle-drag, arrow keys | camera only (`Camera.ts`), never reaches the engine |
+| Wheel, middle-drag, arrow keys | camera only (`render/Camera.ts`), never reaches the engine |
 
 Screen points become ground points through `screenToGround`, which inverts the
 orthographic projection and, for picking, bisects against terrain height so

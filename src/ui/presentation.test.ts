@@ -3,7 +3,7 @@ import {describe,it,expect} from 'vitest';
 import {GameEngine,SIM_STEP_MS,type Actor} from '../game/engine';
 import type {Projectile} from '../game/combat';
 import {buildScenario} from '../game/benchScenario';
-import {defaultCamera,projectPoint,surfaceHeight} from './Camera';
+import {defaultCamera,projectPoint,surfaceHeight} from '../render/Camera';
 import {PresentedScene,advanceFrame,presentationOf,type Renderer,type WorldFrame} from './presentation';
 import {freshSeed,newCampaignEngine,newSandboxEngine} from './newGame';
 import worldSource from './World.tsx?raw';

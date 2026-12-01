@@ -16,6 +16,51 @@ the [roadmap](../roadmap.md).
 
 ---
 
+## Unreleased — the renderer is split into a frame plan and a GL layer
+
+- **No visible change.** The battlefield draws the same picture as before. The
+  split is internal.
+- **The split:** what to draw is now decided by `planFrame` in
+  `src/render/plan.ts`, a pure function from the presented scene and camera to
+  the draw batches of every pass and their counts. `src/render/gl.ts` is the only
+  code that calls WebGL for the battlefield, and it only executes a plan. The
+  camera, meshes, level of detail, lighting, shadow, suspension and environment
+  modules moved from `src/ui/` to `src/render/`, unchanged except for import
+  paths. `src/ui/MeshWorld.ts` is now the shell's side: it creates the context,
+  sizes the canvas, advances the particles and makes one call to each part.
+- **Why it matters:** frame budgets are tests now. The plan counts draw calls,
+  triangles and instances, and a limit of 600 draw calls and 1,500,000 triangles
+  per frame, over every pass, fails `npm test` in Node. Before, nothing counted
+  them and a regression showed up only in a browser. The GL layer is tested
+  against a recording stand-in for the context that snapshots the state behind
+  every draw call.
+- **Internal changes:** instance data is one reused buffer, uploaded once a
+  frame; dynamic vertices are one stream, uploaded once (about nine uploads
+  before); uniform locations are looked up once; empty draws are no longer
+  issued. The terrain is built when a renderer opens, so a new renderer always
+  draws the map that is active then.
+- **Found, not fixed:** a full roster in view (48 kinds for both teams, selected)
+  plans 1,541 draw calls, over the 600 budget. Roster-sized and city scenes need
+  batching by primitive and material.
+- **Validation:**
+  - Pixel comparison in a browser, with the old and new renderer on one page:
+    0 differing pixels of 1,575,000 across 22 comparisons. The comparisons were six
+    checkpoints of a 200-frame battle with shots, particles, rain and selection
+    markers, and four cameras on each of four map states (campaign map, sandbox
+    seed 5, sandbox seed 9, and the campaign map again, with a new renderer opened
+    each time). No WebGL errors were raised.
+  - Frame time for a 41-unit battle frame, drawn with `gl.finish()`: about 12.6 ms
+    before and 4.8 ms after on a quiet machine. On a busy machine the same frames
+    took 19–23 ms before and 8–10 ms after.
+  - Opening scene (seed 1, default camera, zoom 1): 14 actors, 106 parts, 102
+    instanced draws per pass; over the shadow and colour passes, 207 draw calls and
+    21,906 triangles. Planning 200 actors takes a mean of 1.17 ms per plan
+    (`npm run bench`).
+  - `npm run lint` clean; 325 Vitest tests in 42 files in the fast suite; 66 tests
+    in the long battle; strict type check and production build pass.
+  - Independent review ran 68 mutants of the new code, and 52 survived. After the
+    remediation, all 60 named mutants and four further mutants each fail a test.
+
 ## Unreleased — units no longer freeze against each other
 
 - **Movement:** units with a move order no longer stand still against each

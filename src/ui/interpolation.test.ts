@@ -3,7 +3,7 @@ import {GameEngine,SIM_STEP_MS,catalog,type Actor,type Kind} from '../game/engin
 import {advanceProjectile,createProjectile,type Projectile} from '../game/combat';
 import {buildScenario} from '../game/benchScenario';
 import {ACTOR_SNAP_DISTANCE,PROJECTILE_SNAP_DISTANCE,PosePresenter,actorPose,lerpAngle,projectilePose} from './interpolation';
-import {equipmentMesh} from './EquipmentMeshes';
+import {equipmentMesh} from '../render/EquipmentMeshes';
 
 const presenter=()=>new PosePresenter<Actor>(actorPose,ACTOR_SNAP_DISTANCE);
 const shotPresenter=()=>new PosePresenter<Projectile>(projectilePose,PROJECTILE_SNAP_DISTANCE);

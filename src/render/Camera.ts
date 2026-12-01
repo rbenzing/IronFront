@@ -1,5 +1,5 @@
 import {elevationAt} from '../game/terrain';
-import {viewProjection,transformPoint,HEIGHT_TILT} from '../render/math';
+import {viewProjection,transformPoint,HEIGHT_TILT} from './math';
 export interface Camera {x:number;y:number;zoom:number;rotation:number}
 export const defaultCamera=():Camera=>({x:620,y:450,zoom:1,rotation:0});
 export const surfaceHeight=(x:number,y:number)=>y>=700?0:elevationAt(x,y);

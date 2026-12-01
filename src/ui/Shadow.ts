@@ -1,9 +1,0 @@
-/** Orthographic light projection enclosing the battlefield, in column-major order. */
-export function shadowMatrix(sun:readonly [number,number,number]):Float32Array {
- const [x,y,z]=sun, h=Math.hypot(x,y);
- const u=h>1e-8?[-y/h,x/h,0]:[1,0,0];
- const v=[y*u[2]-z*u[1],z*u[0]-x*u[2],x*u[1]-y*u[0]];
- const w=[-x,-y,-z], center=[620,450,0], scale=1000;
- const offset=(a:number[])=>-a.reduce((sum,n,i)=>sum+n*center[i],0)/scale;
- return new Float32Array([u[0]/scale,v[0]/scale,w[0]/scale,0,u[1]/scale,v[1]/scale,w[1]/scale,0,u[2]/scale,v[2]/scale,w[2]/scale,0,offset(u),offset(v),offset(w),1]);
-}

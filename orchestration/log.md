@@ -134,6 +134,16 @@ gate, and one entry per framework lesson. The orchestrator is the only writer.
 - **Two older tests made cheap in the same commit:** `interpolation.test.ts` and `presentation.test.ts` each ran a 60-unit battle for 200–300 steps (about 3.3 s) and timed out at 5 s under load; now 10 units per team for 120 steps (0.12 s and 0.17 s), same assertions.
 - **Docs:** documentation-engineer (mobility design page, overview, testing, roadmap known issues, changelog).
 
+### WP-046 — Pure frame plan, thin GL executor, draw and triangle counters — accepted 2026-12-01
+
+- **By** game-developer; one remediation (R1). `src/render/plan.ts` (pure `planFrame`, `FrameStats`), `src/render/gl.ts` (the only `gl` caller), `src/render/frameBudgets.ts` (600 draw calls, 1,500,000 triangles); `src/ui/MeshWorld.ts` reduced to about 30 lines; Camera, Suspension, EquipmentMeshes, MeshLOD, Environment, Lighting and Shadow moved from `src/ui/` to `src/render/` with their tests.
+- **Code review (code-reviewer): fail, closed by R1.** Blocker: terrain memoised for the life of the page, so a second game on another map drew the first map's ground (59,742 of 114,696 floats differed) — invisible to a single-map pixel comparison and to every test. 52 of 68 mutants survived: the executor test checked counts only, the plan test checked instances only, `MeshWorld.draw` had no test. R1: terrain built per renderer and passed in the scene; a recording WebGL stand-in (`glRecorder.ts`) that snapshots the state behind every draw; the old renderer restated as an oracle (`legacyFrame.ts`) compared float for float over 14 rich scenes; a `MeshWorld` test on a stub canvas. Implementer's run: 60 of 60 named mutants red.
+- **Orchestrator checks:** four further mutants (terrain cached across renderers; shadow polygon offset zero; pitch divisor 0; premultiplied blend) all red. Browser, old and new renderer in one page: 0 differing pixels of 1,575,000 in 22 comparisons (six checkpoints of a 200-frame battle with shots, particles, rain, selection; four cameras on each of campaign map → sandbox 5 → sandbox 9 → campaign map, a new renderer each time); the new picture changes with the map (624,016 and 480,087 pixels) and returns to identical; no GL errors; 3,000 sampled picks equal. Draw with `gl.finish()`: 12.3–13.0 ms → 4.6–5.1 ms (quiet), 18.9–22.9 → 8.3–10.0 ms (busy, after R1's per-frame buffer orphaning).
+- **Gate:** `npm run check` exit 0 on an isolated copy of commit 32b3640 plus this package: lint clean; 325 tests in 42 files (7.6 s); long battle 66; strict build.
+- **Finding carried forward:** the full roster in view plans 1,541 draw calls against the 600 budget — batching by material (WP-049, WP-050) must land before roster or city scenes are tested against it.
+- **ADR-0023** becomes Accepted. `.claude/rules/presentation.md` rewritten for the two folders.
+- **Docs:** documentation-engineer.
+
 ## Framework notes
 
 Lessons about the orchestration itself: bad assignments, contract defects,
@@ -218,3 +228,9 @@ missing gates, wasted context. Each note names what changed as a result.
 - **Watch the cost of a new test.** An agent's tie test took 11.9 s and would have doubled the fast suite; contracts for test-heavy work now say the fast suite's budget (about 10 s in total) and ask for per-test durations.
 - **"Bit-identical to before" can be unreachable.** Refactoring arithmetic changes rounding. State the tolerance and the tie rule in the contract instead of "no change".
 - **Security review by fuzzing pays for itself on a parser.** WP-048's reviewer found a 23 s freeze, eight non-`GlbError` crashes and 32 surviving mutants that 102 passing tests had not.
+
+- **In the browser, import the module URL the app uses.** The dev server serves app modules as `/@fs/C:/GIT/IronFront/src/...` (drive-letter case differs from its root), so `import('/src/game/terrain.ts')` in a harness is a second instance of the module: a `setTerrain` on it changes nothing the renderer reads. Read the import path out of a served module (`fetch('/src/render/plan.ts')`) and import that. A first second-map comparison reported 1.3 million differing pixels for this reason alone.
+- **Restart the dev server after files move.** Its module graph kept a stale export list and the page failed to load until restarted.
+- **A pixel comparison needs more than one of everything that is cached.** One map hid the stale-terrain blocker. Compare across state changes the app can make without a reload: a new game, another map, a restored save.
+- **Ask a reviewer for the mutants, then demand each by name.** Listing the 52 survivors in the remediation contract got all of them killed in one round; "add more tests" would not have.
+- **One report per agent run.** An agent that hands back while its own background work is still running cannot deliver a second report; ask again after its completion notification.

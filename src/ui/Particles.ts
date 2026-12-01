@@ -1,9 +1,9 @@
-import {weatherAt} from './Environment';
+import {weatherAt} from '../render/Environment';
 import type {Actor} from '../game/engine';
 import {catalog} from '../game/engine';
 import type {ImpactEffect} from '../game/combat';
-import {surfaceHeight} from './Camera';
-export type ParticleKind='smoke'|'fire'|'flash'|'dust'|'debris';
+import {surfaceHeight} from '../render/Camera';
+import type {ParticleKind} from '../render/plan';
 export interface Particle {kind:ParticleKind;x:number;y:number;z:number;vx:number;vy:number;vz:number;age:number;life:number;size:number}
 export class ParticleSystem {
  readonly particles:Particle[]=[]; private last?:number; private carry=new Map<string,number>(); private seen=new Set<ImpactEffect>(); private seed=123456;

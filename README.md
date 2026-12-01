@@ -124,7 +124,8 @@ Start from the title screen: **New Campaign**, **Continue Campaign** or
 src/
   game/      simulation — engine, combat, physics, terrain, weather,
              logistics, formations, progression, platform references
-  ui/        React shell, WebGL 2 renderer, camera, picking, effects
+  ui/        React shell, renderer shell, picking, particles
+  render/    3D engine: frame plan (pure), WebGL 2 layer, camera, meshes, lighting
   main.tsx   mounts the app
 docs/        architecture · decision records · game design · roadmap · history
 orchestration/ development state for the agent workflow — backlog, protocol, log

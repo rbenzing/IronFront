@@ -152,7 +152,7 @@ UI changes are checked in a real browser with Playwright at **1280×1024** (no p
 
 | Test file | Covers |
 |---|---|
-| `src/ui/Camera.test.ts` | projection round-trip, screen-space pan, cursor-anchored zoom, zoom/pan bounds, view-fit zoom-out limit |
+| `src/render/Camera.test.ts` | projection round-trip, screen-space pan, cursor-anchored zoom, zoom/pan bounds, view-fit zoom-out limit |
 | `src/game/placement.test.ts` | line segments, line placement cost/obstruction/credit limits, refunds, placement errors, area selection |
 | `src/game/fog.test.ts` | explored memory reveal, persistence after units leave, hostiles still hidden |
 | `src/ui/guide.test.ts` | guide step completion |
@@ -166,7 +166,7 @@ UI changes are checked in a real browser with Playwright at **1280×1024** (no p
 | `src/ui/App.tsx` | Screen state (title/game/menu), simulation loop, keyboard shortcuts, HUD layout |
 | `src/ui/Menu.tsx` | Title and pause menu, Options, How to Play, controls table |
 | `src/ui/World.tsx` | Canvas, pointer/wheel/keyboard camera input, SVG interaction overlay, camera toolbar |
-| `src/ui/Camera.ts` | Projection, screen↔ground, pan/zoom/clamp |
+| `src/render/Camera.ts` | Projection, screen↔ground, pan/zoom/clamp |
 | `src/ui/UnitCard.tsx` | Inspector card for one selected actor |
 | `src/ui/guide.ts` | Mission guide steps |
 | `src/ui/storage.ts` | Campaign save slot and options persistence |

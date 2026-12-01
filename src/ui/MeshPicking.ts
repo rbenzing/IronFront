@@ -1,6 +1,6 @@
-import {visibleParts} from './MeshLOD';
-import {type Vec,transformPart} from './EquipmentMeshes';
-import {surfaceHeight,PIXEL_VIEW,type Camera} from './Camera';
+import {visibleParts} from '../render/MeshLOD';
+import {type Vec,transformPart} from '../render/EquipmentMeshes';
+import {surfaceHeight,PIXEL_VIEW,type Camera} from '../render/Camera';
 import {viewProjection,transformPoint,type ClipPoint} from '../render/math';
 import type {Actor} from '../game/engine';
 /** Orthographic ray intersection via projected triangle barycentric coordinates, in the renderer's own clip space

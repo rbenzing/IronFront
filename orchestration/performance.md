@@ -40,6 +40,23 @@ read higher than the quiet rows above and are comparable only within each
 pair. WP-033 shows no difference beyond that spread. It also cut dynamic path
 searches in a harvester jam from 314 to 15 (code review, 4,000 steps).
 
+## Rendering measurements
+
+Browser, old and new renderer in one page, `draw` followed by `gl.finish()`,
+five alternating rounds of 100 draws on the development machine.
+
+| Date | Change | Scene | Before | After |
+|---|---|---|---|---|
+| 2026-12-01 | WP-045 projection as one matrix | opening scene, 14 actors | 3.12–3.69 ms | 3.15–3.58 ms |
+| 2026-12-01 | WP-046 frame plan and GL layer | 41-actor battle with shots, particles and rain, quiet machine | 12.3–13.0 ms | 4.6–5.1 ms |
+| 2026-12-01 | WP-046 after remediation (buffers orphaned every frame) | same, busy machine | 18.9–22.9 ms | 8.3–10.0 ms |
+
+`planFrame` alone at 200 actors: mean 1.17 ms per plan (`npm run bench`,
+`src/render/plan.bench.ts`, implementer's run). Opening scene, pinned by a
+test: 207 draw calls and 21,906 triangles over the shadow and colour passes,
+against the frame budget of 600 and 1,500,000. The full roster in view plans
+1,541 draw calls: over budget until batching by material lands.
+
 ## Where the time goes
 
 Profiles at 100 units (Node CPU profiler on a bundle outside the repository).
