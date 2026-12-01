@@ -1,5 +1,5 @@
 import {describe,it,expect,afterEach} from 'vitest';
-import {GameEngine,SIM_STEP_MS,catalog} from './engine';
+import {GameEngine,SIM_STEP_MS,STARTING_CREDITS,catalog} from './engine';
 import type {Actor} from './engine';
 import {IRON_VALLEY,setTerrain,terrainAt,terrainSpeedFactor} from './terrain';
 import {newScriptState,scriptTurn} from './battleScript';
@@ -16,8 +16,8 @@ const STEPS=12000;
 /**
  * Seeds 1 and 5 are the campaign as shipped, 12,000 steps (10 simulated minutes) each. They are the cheap seeds: in
  * measurement seeds 2, 3, 4 and 7 jam into a repath storm and could not finish 12,000 steps in 40 s (defect D3). Seed 3 also tops the enemy's
- * credits up, because the shipped planner deadlocks without income (see the red-production liveness test) and its
- * army would otherwise never fight; it runs only 5,000 steps because a busy battle makes steps very slow (defect D3).
+ * credits up as a third configuration (the planner no longer deadlocks, see enemyEconomy.test.ts, but its income is
+ * slow, so the top-up keeps an army in the field); it runs only 5,000 steps because a busy battle makes steps very slow (defect D3).
  */
 const CONFIGS:Config[]=[{seed:1,fundedEnemy:false,steps:STEPS},{seed:5,fundedEnemy:false,steps:STEPS},{seed:3,fundedEnemy:true,steps:5000}];
 const FUNDING_EVERY=1200,FUNDING_FLOOR=1200;
@@ -180,7 +180,7 @@ async function runBattle({seed,fundedEnemy,steps}:Config,maxSteps=steps):Promise
  const summary:Summary={
   seed,fundedEnemy,steps:step,simMinutes:step*SIM_STEP_MS/60000,outcome,
   blueUnits:count('blue',isMobile),redUnits:count('red',isMobile),blueStructures:count('blue',isStructure),redStructures:count('red',isStructure),
-  creditsEarned:earned,startCredits:3200,finalCredits:g.credits,kills,blueUnitsBuilt:blueBuilt,redUnitsBuilt:redBuilt,redStructuresBuilt:redStructs,
+  creditsEarned:earned,startCredits:STARTING_CREDITS,finalCredits:g.credits,kills,blueUnitsBuilt:blueBuilt,redUnitsBuilt:redBuilt,redStructuresBuilt:redStructs,
   shots:g.projectileId-1,peakActors:peak,
  };
  return {summary,violations,earlyHash,hash:fnv1a(finalSave)};
@@ -244,10 +244,7 @@ describe.each(CONFIGS)('long battle, seed $seed (funded enemy: $fundedEnemy, $st
  it('liveness: the player produced units',async()=>{
   expect((await battle(config)).summary.blueUnitsBuilt,'blue units built').toBeGreaterThan(0);
  });
- // ENGINE DEFECT D1: unfunded, the shipped planner spends its 1600 credits on a power station and a refinery, can
- // never afford the 850 harvester it queues next, has no income, and never builds a unit. Recorded with it.fails.
- const redProduction=config.fundedEnemy?it:it.fails;
- redProduction('liveness: the enemy planner produced units',async()=>{
+ it('liveness: the enemy planner produced units',async()=>{
   expect((await battle(config)).summary.redUnitsBuilt,'red units built').toBeGreaterThan(0);
  });
  it('liveness: shots were fired and something died',async()=>{

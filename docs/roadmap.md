@@ -40,8 +40,8 @@ The milestone order and the questions that need the owner's decision are kept in
 | Check | Result |
 |---|---|
 | `npm run check` (2026-12-01) | exits 0. Runs `npm run lint`, `npm test`, `npm run test:long`, the strict type check and the production bundle |
-| `npm test` (Vitest 3, fast suite) | **241 tests in 34 files, all passing**, about 10 s. Excludes the long battle |
-| `npm run test:long` (long-battle harness, `src/game/longBattle.test.ts`) | **66 tests in 1 file, all passing**, about 74 s. Its three engine defects are recorded as known issues D1–D3 |
+| `npm test` (Vitest 3, fast suite) | **249 tests in 35 files, all passing**, about 10 s. Excludes the long battle |
+| `npm run test:long` (long-battle harness, `src/game/longBattle.test.ts`) | **66 tests in 1 file, all passing**, about 75–100 s. The stuck-unit defect it found is recorded as an expected-failing test (known issues below) |
 | `npm run bench` (engine step benchmark, not part of the gate) | runs, about 70 s. Measurements are in the [performance log](../orchestration/performance.md) |
 | Strict type check (`tsc -b`) | passes |
 | Production bundle (`vite build`) | builds |
@@ -59,7 +59,7 @@ plan.
 
 | Issue | Where |
 |---|---|
-| **The enemy never builds an army in the shipped campaign.** It starts with 1,600 credits. The planner spends 350 on a power station and 800 on a refinery, leaving 450; the next item is an 850-credit harvester it can never afford, and with no other income it built no units in two 10-minute battles of the long-battle harness (two seeds, campaign as shipped). Whether the starting funds or the build order should change is a design call. Reproduce: `npm run test:long`, where the defect is recorded with `it.fails`. | `engine.ts` enemy planner and build queue; starting credits |
+| **The enemy builds an army too slowly to threaten.** Its economy now works (it owns a refinery and harvester by about 42 simulated seconds and earns roughly 200 credits per 35 s), but its build order buys a repair depot, supply truck and recovery vehicle before any combat unit, so its first new fighting vehicle is queued about 7.6 minutes in. In 10-minute long-battle runs it built 5 units and no headquarters fell. If it loses its harvester while holding 620–849 credits it spends them on one Stryker and never rebuilds income. A planner worth fighting is outstanding work, not a small fix. | `engine.ts` `planEnemy` |
 | **Units get stuck.** Ground units hold a move order yet stand still for 60 s or more. Harvesters jam against each other in the mud near the ore field around (430, 570), cargo full, and the player's income stalls: 600 credits earned in 10 minutes on seed 1 of the long-battle harness. Reproduce: `npm run test:long`, recorded with `it.fails`. | `engine.ts` movement, collision and replanning |
 | **Re-pathing performance cliff.** When units jam, blocked-unit re-pathing (dynamic A*, whose per-cell blocked test scans all actors) makes 1,000 steps cost about 37 s, against about 0.5 s without the jam, at roughly 29 actors on seed 7 of the long-battle harness. | `engine.ts` `findPath` and the blocked-cell test |
 | **A save taken while a structure is awaiting placement loses its credits. Reproduced.** `buy('power')` leaves 2,850 credits and a pending placement; after save and restore the placement is gone and the credits are not refunded. | `engine.ts` `serialize`, `restore`, placement |

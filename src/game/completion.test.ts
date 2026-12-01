@@ -1,10 +1,10 @@
 import {describe,it,expect} from 'vitest';
-import {GameEngine,catalog} from './engine';
+import {GameEngine,STARTING_CREDITS,catalog} from './engine';
 describe('completion regressions',()=>{
  it('reserves enemy construction funds and persists the timed job',()=>{
  const g=new GameEngine();g.tick=18950;g.step(50);
  expect(g.enemyQueue.length).toBe(1);const job=g.enemyQueue[0];expect(job.remaining).toBeGreaterThan(0);
- expect(g.enemyCredits).toBe(1600-catalog[job.kind].cost);
+ expect(g.enemyCredits).toBe(STARTING_CREDITS-catalog[job.kind].cost);
  const r=new GameEngine();expect(r.restore(g.serialize())).toBe(true);expect(r.enemyQueue).toEqual(g.enemyQueue);
  for(let i=0;i<100;i++)r.step(50);expect(r.enemyQueue.length).toBe(0);
  expect(r.actors.filter(a=>a.team==='red'&&a.kind===job.kind).length).toBeGreaterThan(g.actors.filter(a=>a.team==='red'&&a.kind===job.kind).length);

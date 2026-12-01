@@ -61,6 +61,17 @@ gate, and one entry per framework lesson. The orchestrator is the only writer.
 - **Review:** orchestrator read the diff; no separate code-reviewer, because equivalence is machine-checked and the reviewer was occupied. Recorded as a deliberate exception to "every code package gets code-reviewer".
 - **Follow-ups filed:** WP-029 (inexact visibility options), pathfinding under WP-022.
 
+### WP-032 — The enemy's economy no longer deadlocks — accepted 2026-12-01
+
+- **Implemented by** game-developer. Reported `partial` correctly: one assertion outside its scope hard-coded the old 1,600; the orchestrator changed that literal to the shared constant.
+- **Functional (qa-expert): behaviour pass, tests fail → remediated.** Three seeds × 12,000 steps with an idle player: income pair at step 845, longest quiet stretch 738 steps, no stall. Five constructed edges of the anti-deadlock rule behave as intended; no reachable state leaves red worse off; saves keep their own `enemyCredits`; determinism holds across a planning cycle. Major: mutants `earning=false` and `earning=has('harvester')` survived.
+- **Remediation by the orchestrator** (two test cases, cheaper than a delegation): each mutant now fails exactly one test.
+- **Long battle before → after (units built by red; shots):** seed 1: 0 → 5; 69 → 160. Seed 5: 0 → 5; 69 → 170. No invariant changed; the stuck-unit test is still expected-failing.
+- **Golden hashes** changed on purpose (8 literals); the implementer showed the first differing field is `enemyCredits`.
+- **Gate:** `npm run check` exit 0 — 249 tests in 35 files, long battle 66, build.
+- **Recorded for the owner (D5):** enemy starting credits now equal the player's.
+- **Follow-up:** the enemy is functional but slow and passive — WP-015 (planner) is the real fix.
+
 ### WP-003b — Live loop runs fixed 50 ms steps with interpolated presentation — accepted 2026-12-01
 
 - **Implemented by** game-developer; remediation WP-003b-R1 by game-developer.

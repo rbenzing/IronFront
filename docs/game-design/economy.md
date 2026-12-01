@@ -7,7 +7,7 @@ Credits, power, ore and the production pipeline. Values are from
 
 | | Blue (player) | Red (enemy) |
 |---|---|---|
-| Credits | 3,200 | 1,600 (separate enemy budget) |
+| Credits | 3,200 | 3,200 (its own budget, the same starting amount) |
 | Structures | Command HQ, 2 × Power Station, Ore Refinery, Training Barracks, Vehicle Works | Command HQ, Power Station, Vehicle Works |
 | Units | Ore Harvester, Rifle Squad, Main Battle Tank | Main Battle Tank, Rocket Trooper |
 
@@ -130,7 +130,10 @@ The red side follows the same rules with its own budget, with three differences:
   the enemy picks one thing to build, in priority order: power (if generation is
   within 45 of demand), refinery, factory, harvester, repair depot, logistics
   truck, recovery vehicle; then, if the player has aircraft, barracks → radar →
-  M-SHORAD (each a prerequisite of the next); otherwise a Stryker MGS.
+  M-SHORAD (each a prerequisite of the next); otherwise a Stryker MGS. If it
+  has no refinery–harvester pair to earn with and cannot afford the item it
+  wants, it builds a Stryker MGS instead of waiting for credits that will never
+  arrive; while it is earning, it waits.
 - **Timed queue.** The enemy reserves the cost and builds one item at a time,
   taking `max(1.5 s, cost × 5 ms)`. Structures are produced by its HQ (no power
   needed); units by its Vehicle Works (power needed). Sites are searched on

@@ -67,8 +67,8 @@ accepted first.
 
 | ID | Title | Agent | Locks | Deps | State |
 |---|---|---|---|---|---|
-| WP-032 | The enemy's economy no longer deadlocks: same starting credits as the player (one shared constant), and the planner cannot stall on an unaffordable item with no income. Found by WP-004: red built 0 units in two 10-minute battles | game-developer | ENGINE | WP-004 | in-progress |
-| WP-033 | Units with a move order do not stand still for a minute: harvesters jam against each other near ore fields and the economy stalls (seed 1, step 2400, harvester #7). Recorded as expected-failing in the long battle | game-developer | ENGINE | WP-032 | blocked |
+| WP-032 | The enemy's economy no longer deadlocks: same starting credits as the player (one shared constant), and the planner cannot stall on an unaffordable item with no income. Found by WP-004: red built 0 units in two 10-minute battles | game-developer | ENGINE | WP-004 | accepted |
+| WP-033 | Units with a move order do not stand still for a minute: harvesters jam against each other near ore fields and the economy stalls (seed 1, step 2400, harvester #7). Recorded as expected-failing in the long battle | game-developer | ENGINE | WP-032 | ready |
 | WP-034 | Re-pathing does not fall off a cliff when units jam: dynamic A* scans all actors per cell; 1,000 steps go from 0.5 s to 37 s at about 29 actors (seed 7). Add a jam scenario to the benchmark | game-developer | ENGINE | WP-033 | blocked |
 | WP-006 | Career record is truthful: `deployments`, `assists`, discipline for both teams | game-developer | ENGINE | WP-003a | blocked |
 | WP-007 | Production queue per domain, so a ship does not block infantry | game-developer | ENGINE, APP | WP-003a | blocked |

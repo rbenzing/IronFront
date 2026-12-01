@@ -16,6 +16,24 @@ the [roadmap](../roadmap.md).
 
 ---
 
+## Unreleased — the enemy's economy works
+
+- **Enemy economy:** the red side starts with the same credits as the player
+  (one shared constant; it had 1,600, which could not cover a power station, a
+  refinery and a harvester, so it never earned and never built a unit). When it
+  has no refinery–harvester pair and cannot afford the item it wants, the planner
+  builds a Stryker MGS instead of waiting forever; while earning, it waits.
+  Save format unchanged; a save without enemy credits restores to the shared
+  starting amount.
+- **Validation:** `npm run check` passes: lint clean; 249 Vitest tests in 35
+  files; the long battle's 66 tests, in which the enemy now builds units on both
+  unfunded seeds (0 → 5 units in 10 simulated minutes) and no invariant changed;
+  strict build. Independently checked over 12,000 steps on three seeds with an
+  idle player: income pair by step 845, no stall. The enemy is still slow to
+  field combat units — see the [roadmap](../roadmap.md).
+
+---
+
 ## Unreleased — fixed-step live loop, interpolated battlefield, long-battle harness, engine benchmark
 
 - **Fixed-step live loop:** the game advances only in whole 50 ms steps
