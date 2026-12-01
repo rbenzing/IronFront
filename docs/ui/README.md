@@ -1,0 +1,186 @@
+# UI design
+
+How the IRONFRONT command interface is laid out, how players interact with it, and the rules that keep it usable. Decisions behind it are recorded as ADRs (see [Related decisions](#related-decisions)).
+
+- [Design goals](#design-goals)
+- [Screens](#screens)
+- [In-game layout](#in-game-layout)
+- [Interaction model](#interaction-model)
+- [Controls reference](#controls-reference)
+- [Onboarding](#onboarding)
+- [Fog of war presentation](#fog-of-war-presentation)
+- [Options](#options)
+- [Visual language](#visual-language)
+- [Accessibility](#accessibility)
+- [Verification](#verification)
+- [Source map](#source-map)
+
+## Design goals
+
+1. **Everything on one screen at 1280×1024.** The supported minimum resolution. The page never scrolls; only sidebar panels scroll internally. Larger screens get a bigger battlefield, not more chrome.
+2. **Tell the player what to do next.** A new player should never wonder what the next step is: the mission guide names it, build cards explain themselves, and placement shows why a site is invalid before you click.
+3. **Every action previews its result.** Box selection draws a marquee, placement draws a valid/invalid marker, line placement shows each segment and the total cost.
+4. **Mistakes are cheap.** Cancelling a build refunds it; Esc and right-click both cancel; buying another structure refunds the pending one.
+5. **Familiar RTS grammar.** Left click selects/places, right click orders, wheel zooms, middle-drag pans.
+
+## Screens
+
+| Screen | When | Contents |
+|---|---|---|
+| **Title** | App start, after *Quit to title* | New Campaign · Continue Campaign (disabled without a save; shows operation, wins and save time) · Sandbox · How to Play · Options |
+| **Game** | After New/Continue | Command interface (below). The simulation runs only here. |
+| **Sandbox** | Title → Sandbox | The same command interface on a seeded random map: no starting base, unlimited credits and power, everything unlocked, whole map visible, no enemy AI or victory. See [Sandbox](#sandbox). |
+| **Pause menu** | `Esc` or **☰ MENU** in game | Resume · Save Campaign (disabled in sandbox) · Load Campaign · How to Play · Options · Quit to Title. Opening it pauses the simulation. |
+| **Operation outcome** | When `battleResult` is set | Victory: Deploy Next Operation / Save Campaign. Defeat: Load Last Save / New Campaign. Shown over the battlefield. |
+
+The title and pause menus are one component (`Menu.tsx`) with a `mode`, so both share the How to Play and Options pages.
+
+## In-game layout
+
+```
+┌ header: brand · status (paused / operation / wins / speed) ·········· [Ⅱ PAUSE] [☰ MENU] ┐
+├ resource bar: credits · power grid (+brownout warning) · force strength · elapsed ──────┤
+├ battlefield ────────────────────────────────────────────┬ sidebar (340px) ──────────────┤
+│ title bar: theater · live/paused                         │ NEXT OBJECTIVE (mission guide) │
+│ ┌ camera toolbar ┐                              [N ↑]    │ FORCE GENERATION · tabs        │
+│ │ ← → ↑ ↓ │ + − │ ⟲ ⟳ ⌂ │                                │ build cards (scroll)           │
+│                    WebGL battlefield                     │ build info strip               │
+│                    + SVG interaction overlay             │ PRODUCTION QUEUE               │
+│ [context hint: changes in build mode]                    │ INSPECTOR (fills, scrolls)     │
+├ command intel / build mode message ──────────────────────┤ TACTICAL ORDERS (2-col grid)   │
+└ footer ──────────────────────────────────────────────────┴────────────────────────────────┘
+```
+
+- The shell is `height: 100vh` (min 760px) with a flex column; the battlefield and sidebar share the remaining height.
+- The **inspector** is the only flexible sidebar region (`flex: 1 1 0`); its title stays sticky while unit cards scroll.
+- The **build info strip** shows the hovered or focused card (name, description, requirement, highlighted red when unmet), or a one-line explanation of the current tab.
+- The **command intel bar** always shows the engine's latest message. In build mode it is tinted and carries the placement instruction or the reason the last placement failed.
+- Below 900px wide the layout stacks and the page scrolls. This is a fallback, not a supported target.
+
+## Interaction model
+
+All battlefield input goes through pointer events on the canvas in `World.tsx`, with pointer capture so drags survive leaving the canvas.
+
+| Gesture | Not placing | Placing a structure | Placing road / wall / conduit |
+|---|---|---|---|
+| Left click | Pick a mesh; select it (Shift adds) or clear | Place at cursor | Place one segment |
+| Left drag (>6px) | Marquee box-select (Shift adds) | Place at release point | Lay a line of segments from press to release |
+| Right click | Move / engage with selection | Cancel + refund | Cancel + refund |
+| Middle drag | Pan | Pan | Pan |
+| Wheel | Zoom toward cursor | same | same |
+
+- **Box selection is tested in screen space.** Each friendly unit's projected position is checked against the marquee, so selection matches what you see at any camera rotation. The engine's `selectInArea(contains, add)` keeps the eligibility rules (friendly, mobile, not embarked).
+- **Placement preview** uses `engine.placementError`, the same check `place()` and `placeLine()` use, so the preview can never disagree with the result.
+- **Line placement**: `lineSegments()` computes segment centres one mesh-length apart (`lineKinds`: road 36, wall 24, conduit 24). The first segment is paid when the card is bought; each further segment is charged as it is laid. Obstructed segments are skipped, and the line stops when credits run out; the message reports laid, obstructed and unfunded counts.
+
+### Camera
+
+- **Zoom** is anchored at the cursor and eased over ~90 ms (Options → Smooth Zoom). Wheel input is normalised for line-based deltas.
+- **Zoom-out limit** is view-dependent: `minZoomFor(view)` is where the whole battlefield just fits, so zooming out never shrinks the map into empty space.
+- **Bounds:** `clampCamera(camera, view)` keeps the visible area (rotation-aware) inside the map, and centres the map on any axis where it is smaller than the view.
+- **Pan** is in screen space (`panCamera`), so arrow keys, buttons and middle-drag move the view in the direction you expect after rotating.
+
+## Controls reference
+
+| Input | Action |
+|---|---|
+| Left click | Select a unit, or place a building in build mode |
+| Left drag | Box-select units · in build mode with roads, walls or conduits: lay a line |
+| Shift + click / drag | Add to the current selection |
+| Right click | Move or attack with the selection · cancel build mode (refunded) |
+| Mouse wheel | Zoom toward the cursor |
+| Middle drag · arrow keys | Pan the camera |
+| A | Select all combat units |
+| Space | Pause or resume |
+| Esc | Cancel build mode, or open/close the menu |
+| Ctrl + S | Quick-save the campaign |
+
+The in-game How to Play page renders this same table from `controls` in `Menu.tsx`. Keep the two in sync when controls change.
+
+## Onboarding
+
+The **mission guide** (`guide.ts`) is a six-step checklist shown as *NEXT OBJECTIVE* at the top of the sidebar: select forces → give a move order → train reinforcements → expand the base → find the enemy → destroy the hostile command.
+
+- Steps are **derived from game state** (queue, unit and structure counts against a baseline captured when the operation starts, hostile visibility, battle result). Only the two pure-interaction steps (select, move) are reported by the UI. Progress can't drift from what actually happened, and it works after loading a save.
+- Clicking the guide header expands the full checklist. It hides when every step is done, or when turned off in Options.
+- Supporting cues: empty-state text in the queue and inspector says what to do, the resource bar has tooltips, and a brownout says **BUILD POWER**.
+
+## Sandbox
+
+- Started from the title screen with a random seed. The header and sidebar card show `TERRAIN #seed`, and **New Terrain** rerolls it.
+- The mission guide is replaced by a sandbox card: **Place as Friendly / Hostile** and **New Terrain**.
+- Every card in every tab, including Command HQ and all units, enters placement mode. Clicking places the item instantly and **placement repeats** until right-click or Esc. Roads, walls and conduits can still be dragged as lines. Units can only be placed on terrain they can use (for example, ships on water); the marker turns red with the reason.
+- Credits read **∞ UNLIMITED** and power **UNLIMITED // ONLINE**. Save actions are disabled with the reason "Sandbox sessions are not saved".
+
+## Fog of war presentation
+
+- **Shroud:** ground that has never been seen is covered by dark tiles.
+- **Explored:** once any friendly vision source has seen a 20-unit cell, it stays revealed for the rest of the campaign (saved with the game). Ore fields are drawn only on explored ground.
+- **Hostiles** are drawn only while currently visible (`isVisibleTo`); exploring an area does not reveal enemies later.
+- In the sandbox the whole map is explored and every actor is visible.
+
+## Options
+
+Stored in `localStorage` under `ironfront-options-v1`. Invalid stored values fall back to defaults.
+
+| Option | Values | Default |
+|---|---|---|
+| Game speed | 0.5× · 1× · 1.5× · 2× (simulated in ≤50 ms sub-steps) | 1× |
+| Camera pan speed | 0.5× · 1× · 1.5× · 2× | 1× |
+| Zoom sensitivity | 0.5× · 1× · 2× | 1× |
+| Smooth zoom | on / off | on |
+| Mission guide | on / off | on |
+
+## Visual language
+
+- **Palette** (CSS custom properties in `src/style.css`): deep teal-black panels (`--panel #111a1e`), hairline borders (`--line #334247`), gold for primary information and focus (`--gold #e0c477`), green for friendly/valid (`--green #78c99a`), amber for paused (`--amber`), red for danger/invalid (`--red #e67b68`).
+- **Type:** IBM Plex Mono for interface text (minimum 9px, body 10–11px); Barlow Condensed for display headings and menu buttons.
+- **States:** hover and active cards get a gold border; disabled controls drop to 40–45% opacity and also carry a text reason (LOCKED, NO FUNDS, "No saved campaign").
+- **Overlays** on the battlefield are translucent dark chips with a hairline border and never take pointer events.
+
+## Accessibility
+
+- Every control is a real `<button>`. Icon-only camera buttons have `aria-label` and a `title` naming their shortcut.
+- Focus is visible (`:focus-visible` gold outline). Build cards show their details on focus as well as hover, linked with `aria-describedby`.
+- Menus are `role="dialog"` with `aria-modal`; option groups are `radiogroup`s with `aria-checked`; status notices use `role="status"`.
+- Information is never carried by colour alone: invalid placement shows a reason, locked cards show a label.
+- Known gaps: no keyboard alternative for map selection or placement, and no reduced-motion handling for smooth zoom (turn it off in Options).
+
+## Verification
+
+UI changes are checked in a real browser with Playwright at **1280×1024** (no page scroll: `scrollHeight === innerHeight`) and **1920×1080**, exercising box selection, line placement, cancel/refund, wheel zoom-out to the limit, middle-drag and arrow panning, the title → game → pause → save → quit → continue loop, and the guide's progression. Logic behind the UI has unit tests:
+
+| Test file | Covers |
+|---|---|
+| `src/ui/Camera.test.ts` | projection round-trip, screen-space pan, cursor-anchored zoom, zoom/pan bounds, view-fit zoom-out limit |
+| `src/game/placement.test.ts` | line segments, line placement cost/obstruction/credit limits, refunds, placement errors, area selection |
+| `src/game/fog.test.ts` | explored memory reveal, persistence after units leave, hostiles still hidden |
+| `src/ui/guide.test.ts` | guide step completion |
+| `src/ui/storage.test.ts` | save/load round trip, missing vs corrupt saves, storage failures, options validation |
+| `src/game/sandbox.test.ts` | Iron Valley terrain regression, seeded layouts, sandbox rules (free, unlocked, repeat placement, terrain-valid units, hostiles, no victory) |
+
+## Source map
+
+| File | Responsibility |
+|---|---|
+| `src/ui/App.tsx` | Screen state (title/game/menu), simulation loop, keyboard shortcuts, HUD layout |
+| `src/ui/Menu.tsx` | Title and pause menu, Options, How to Play, controls table |
+| `src/ui/World.tsx` | Canvas, pointer/wheel/keyboard camera input, SVG interaction overlay, camera toolbar |
+| `src/ui/Camera.ts` | Projection, screen↔ground, pan/zoom/clamp |
+| `src/ui/UnitCard.tsx` | Inspector card for one selected actor |
+| `src/ui/guide.ts` | Mission guide steps |
+| `src/ui/storage.ts` | Campaign save slot and options persistence |
+| `src/style.css` | Design tokens and all interface styles |
+| `src/game/terrain.ts` | Terrain layouts (`IRON_VALLEY`, `randomTerrain`), active layout, terrain sampling |
+
+## Related decisions
+
+- [ADR-0014](../adr/0014-viewport-fit-command-interface-with-a-1280x1024-minimum.md): Viewport-fit command interface with a 1280×1024 minimum
+- [ADR-0015](../adr/0015-pointer-driven-input-with-screen-space-selection-and-engine-validated-placement.md): Pointer-driven battlefield input with screen-space selection and engine-validated placement
+- [ADR-0016](../adr/0016-view-bounded-eased-camera-zoom.md): View-bounded, eased camera zoom
+- [ADR-0017](../adr/0017-explored-terrain-memory-for-fog-of-war.md): Persistent explored-terrain memory for fog of war
+- [ADR-0018](../adr/0018-title-and-pause-menus-with-a-single-local-persistence-module.md): Title and pause menus with a single local persistence module
+- [ADR-0019](../adr/0019-mission-guide-derived-from-game-state.md): Mission guide derived from game state
+- [ADR-0020](../adr/0020-sandbox-mode-with-seeded-terrain-layouts.md): Sandbox mode with seeded terrain layouts
+
+Back to the [documentation index](../README.md).

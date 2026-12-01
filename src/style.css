@@ -1,0 +1,215 @@
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+/* Designed for a 1280×1024 minimum: the whole command interface fits the viewport and only panels scroll. */
+:root {
+  --bg: #0b1114; --panel: #111a1e; --panel-2: #172328; --raised: #1a272b; --hover: #263438;
+  --line: #334247; --line-soft: #263539;
+  --text: #d8e0d9; --text-dim: #9aaba0; --text-faint: #7d8f87;
+  --gold: #e0c477; --gold-line: #c7a95f; --green: #78c99a; --amber: #e5a54b; --red: #e67b68;
+  --mono: 'IBM Plex Mono', monospace; --display: 'Barlow Condensed', sans-serif;
+  font-family: var(--mono); color: var(--text); background: var(--bg); font-synthesis: none;
+}
+* { box-sizing: border-box }
+body { margin: 0; min-width: 320px; background: radial-gradient(ellipse at 50% 0%, #1b292b, var(--bg) 70%) }
+button { font: inherit; color: inherit; cursor: pointer }
+button:disabled { cursor: not-allowed }
+button:focus-visible, summary:focus-visible { outline: 1px solid var(--gold); outline-offset: -1px }
+
+.shell { max-width: 1680px; margin: auto; padding: 0 20px; height: 100vh; min-height: 760px; display: flex; flex-direction: column }
+
+/* Header */
+.top { height: 60px; flex: none; display: flex; align-items: center; gap: 28px; border-bottom: 1px solid #314044 }
+.brand { display: flex; align-items: center; gap: 12px; min-width: 270px }
+.sigil { width: 38px; height: 38px; border: 2px solid #c4a65d; color: #d9bd74; display: grid; place-items: center; font: 800 18px var(--display); transform: skew(-7deg) }
+.brand strong { display: block; font: 800 24px/1 var(--display); letter-spacing: 3px; color: #e8e9dc }
+.brand small { font-size: 10px; letter-spacing: 1px; color: var(--text-faint) }
+.status { display: flex; flex: 1; gap: 24px; font-size: 11px; letter-spacing: 1px; color: #8a9b93; white-space: nowrap }
+.status span:first-child { color: #a8c4b0 }
+.status .paused { color: var(--amber) !important }
+.dot { width: 7px; height: 7px; display: inline-block; border-radius: 50%; margin-right: 7px; vertical-align: 1px }
+.green { background: var(--green); box-shadow: 0 0 8px var(--green) }
+.amber { background: var(--amber); box-shadow: 0 0 8px var(--amber) }
+.pause { min-width: 104px; background: #253237; border: 1px solid #536267; padding: 9px 16px; font-size: 11px; letter-spacing: 1px }
+.pause:hover { border-color: var(--gold-line); color: var(--gold) }
+
+/* Resource bar */
+.resourcebar { flex: none; display: grid; grid-template-columns: 1.5fr 1.2fr 1fr .7fr; margin: 12px 0; background: #121c20; border: 1px solid #2d3b3e }
+.resourcebar > div { padding: 9px 16px; border-right: 1px solid #2d3b3e }
+.resourcebar > div:last-child { border: 0 }
+.resourcebar small { display: block; color: #8a9b92; font-size: 10px; letter-spacing: 1.4px; margin-bottom: 4px }
+.resourcebar strong { font-size: 15px; color: #dce3d7 }
+.resourcebar .money { color: var(--gold) }
+.danger { color: var(--red) !important }
+.meter { height: 3px; background: #263438; margin-top: 6px; max-width: 180px }
+.meter span { display: block; height: 100%; background: #83bd96 }
+
+/* Main layout */
+.layout { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px }
+.battle, .sidebar { background: var(--panel); border: 1px solid var(--line); min-height: 0 }
+.battle { display: flex; flex-direction: column }
+.battlehead { height: 36px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; border-bottom: 1px solid var(--line); font-size: 11px; letter-spacing: 1.2px; color: #a8b7ad }
+.battlehead b { color: #d9bd74; margin-right: 7px }
+.battlehead em { font-style: normal; color: #80c797; margin-left: 14px }
+.battlehead em.paused { color: var(--amber) }
+
+/* Battlefield */
+.worldwrap { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #263b35 }
+.worldwrap canvas { width: 100%; height: 100%; display: block; cursor: crosshair; touch-action: none }
+.worldwrap canvas.placing { cursor: copy }
+.worldwrap canvas.panning { cursor: grabbing }
+.rendererror { padding: 24px; color: var(--red) }
+.overlay { position: absolute; inset: 0; pointer-events: none; overflow: visible }
+.marquee { fill: #e0c47722; stroke: var(--gold); stroke-width: 1; stroke-dasharray: 4 3 }
+.layline { stroke: var(--gold); stroke-width: 2; stroke-dasharray: 6 4 }
+.site { stroke-width: 2 }
+.site.ok { fill: #78c99a33; stroke: var(--green) }
+.site.bad { fill: #e67b6833; stroke: var(--red) }
+.sitelabel { font: 600 11px var(--mono); letter-spacing: .5px; fill: #f0ead2; paint-order: stroke; stroke: #0b1114; stroke-width: 3px }
+.sitelabel.bad { fill: #ff9d8a }
+.maptag, .hint { position: absolute; background: #10191bcc; border: 1px solid #71817788; padding: 6px 9px; font-size: 10px; letter-spacing: 1px; color: #d6dfd1; pointer-events: none }
+.maptag { top: 10px; right: 10px }
+.hint { bottom: 10px; left: 10px; color: #b4c2b4; white-space: nowrap }
+.camctl { position: absolute; top: 10px; left: 10px; display: flex; align-items: center; gap: 2px; padding: 3px; background: #10191bdd; border: 1px solid #71817788 }
+.camctl button { width: 28px; height: 28px; display: grid; place-items: center; background: none; border: 1px solid transparent; color: #c9d4c8; font-size: 15px; line-height: 1 }
+.camctl button:hover { background: var(--hover); border-color: var(--gold-line); color: var(--gold) }
+.camctl .sep { width: 1px; height: 18px; margin: 0 3px; background: #71817788 }
+.alert { flex: none; min-height: 34px; display: flex; align-items: center; border-top: 1px solid #354448; padding: 6px 14px; font-size: 11px; color: #b8c2b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.alert span { color: #d9bd74; margin-right: 12px; font-weight: 600 }
+.alert.building { background: #2a2a1c }
+
+/* Sidebar */
+.sidebar { display: flex; flex-direction: column; overflow: hidden }
+.paneltitle { height: 34px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; border-bottom: 1px solid var(--line); font-size: 11px; letter-spacing: 1.3px; color: #c3cec2; background: var(--panel) }
+.paneltitle span { color: #d0b76e }
+.tabs { flex: none; display: grid; grid-template-columns: repeat(6, 1fr); border-bottom: 1px solid var(--line) }
+.tabs button { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 7px 2px 6px; background: var(--panel-2); border: 0; border-bottom: 2px solid transparent; font-size: 17px; color: #85958e }
+.tabs button:hover { color: var(--text) }
+.tabs button.active { background: #263638; color: var(--gold); border-bottom-color: var(--gold-line) }
+.tabs button small { font: 9px var(--mono); letter-spacing: .5px }
+.buildgrid { flex: none; max-height: 200px; overflow: auto; padding: 8px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; align-content: start }
+.build { position: relative; min-height: 66px; padding: 8px 9px; display: grid; grid-template-columns: 26px 1fr; grid-template-rows: auto auto; column-gap: 8px; row-gap: 3px; align-content: center; text-align: left; background: var(--raised); border: 1px solid #3a4b4d }
+.build:hover:not(:disabled), .build.active { border-color: #c8ad6b; background: var(--hover) }
+.build:disabled { opacity: .45 }
+.buildicon { grid-row: span 2; align-self: center; font-size: 20px; color: #d1b66e }
+.buildname { font-size: 11px; line-height: 1.3; color: #d8e1d7 }
+.build small { font-size: 10px; color: #c8b67b }
+.lock { position: absolute; right: 7px; bottom: 7px; font: 600 9px var(--mono); color: #e39482; font-style: normal; letter-spacing: .5px }
+
+.queue { flex: none; border-top: 1px solid var(--line) }
+.queueitem { display: grid; grid-template-columns: 1fr 64px 28px; gap: 8px; align-items: center; padding: 6px 14px; font-size: 10px; color: #b9c7bc }
+.queueitem .meter { margin: 0 }
+.queueitem small { color: #d5bd7c; text-align: right }
+.empty { padding: 12px 14px; color: var(--text-faint); font-size: 10px; line-height: 1.7 }
+
+/* Inspector takes the remaining sidebar height and scrolls; its title stays pinned. */
+.selection { flex: 1 1 0; min-height: 110px; overflow: auto; border-top: 1px solid var(--line) }
+.selection .paneltitle { position: sticky; top: 0; z-index: 1 }
+.unitrow { padding: 9px 14px; font-size: 10px; border-bottom: 1px solid var(--line-soft) }
+.unithead { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 11px }
+.unithead span { color: #8fa397; white-space: nowrap }
+.meter.hp { max-width: none; margin: 5px 0 6px }
+.unitbody { display: flex; flex-direction: column; gap: 3px }
+.rank { font-size: 10px; color: #d1b66e; letter-spacing: .5px }
+.platformname { display: block; color: #d6c18b; font-size: 10px; letter-spacing: .07em; margin-top: 4px; font-weight: 600 }
+.platformspec { display: block; color: #9caeaa; font-size: 10px; line-height: 1.45 }
+.platformspec a { color: var(--gold) }
+.careerline { display: block; color: #93a3a6; font-size: 10px; letter-spacing: .04em; line-height: 1.45; margin-top: 2px }
+.medals { color: #c6a66a !important }
+.careerstats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 6px }
+.careerstats span { background: #101a20; border: 1px solid #283840; padding: 4px 3px; color: #8a9ca2; font-size: 9px; text-align: center }
+.careerstats b { display: block; color: #e0bd72; font-size: 11px; margin-top: 2px }
+
+/* 1px grid gaps over the line colour draw the cell separators. */
+.orders { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line-soft); border-top: 1px solid var(--line) }
+.orders .paneltitle { grid-column: 1 / -1 }
+.orders button { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 30px; padding: 6px 12px; background: var(--panel); border: 0; text-align: left; font-size: 10px; letter-spacing: .4px; color: #b5c1b6 }
+.orders button:hover:not(:disabled) { background: #1d2b2f; color: #e2c579 }
+.orders button:disabled { opacity: .4 }
+.orders kbd { color: #d0b76e; font: 9px var(--mono) }
+
+/* Build card details: the hovered card, or how the current tab works. */
+.buildinfo { flex: none; min-height: 44px; padding: 7px 14px 8px; border-top: 1px solid var(--line-soft); font-size: 10px; line-height: 1.5; color: var(--text-dim) }
+.buildinfo b { color: var(--gold); font-weight: 600 }
+.buildinfo em { font-style: normal; color: #a9c4b1 }
+.buildinfo em.need { color: #e39482 }
+
+/* Mission guide: the next objective, always visible at the top of the sidebar. */
+.guide { flex: none; background: #1d2a22; border-bottom: 1px solid #4b5a4b }
+.guidehead { width: 100%; display: grid; grid-template-columns: 1fr auto; row-gap: 2px; padding: 9px 14px 2px; background: none; border: 0; text-align: left }
+.guidehead small { font-size: 10px; letter-spacing: 1.3px; color: #8fb59a }
+.guidehead strong { grid-column: 1 / -1; font: 700 17px/1.1 var(--display); letter-spacing: .8px; color: var(--gold) }
+.guidetoggle { color: var(--text-faint) }
+.guide p { margin: 0; padding: 2px 14px 10px; font-size: 10px; line-height: 1.55; color: #c2cec3 }
+.guide ol { list-style: none; margin: 0; padding: 0 14px 10px; font-size: 10px; line-height: 1.8; color: var(--text-faint) }
+.guide li.done { color: #7fb592 }
+.guide li.current { color: var(--text) }
+
+/* Victory / defeat banner over the battlefield. */
+.outcome { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(460px, calc(100% - 40px)); padding: 22px 24px; background: #0e1619f2; border: 1px solid var(--gold-line); text-align: center; box-shadow: 0 20px 60px #000a }
+.outcome h2 { margin: 0 0 8px; font: 800 30px var(--display); letter-spacing: 2px }
+.outcome h2.win { color: var(--gold) }
+.outcome h2.loss { color: var(--red) }
+.outcome p { margin: 0 0 16px; font-size: 11px; line-height: 1.6; color: var(--text-dim) }
+.outcome div { display: grid; gap: 8px }
+
+/* Title screen and pause menu. */
+.titleshell { justify-content: center }
+.menuscreen { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 24px; overflow: auto }
+.menuscreen.title { background: radial-gradient(ellipse at 50% 30%, #1f3230, var(--bg) 70%) }
+.menuscreen.pause { background: #070c0ecc; backdrop-filter: blur(3px) }
+.menupanel { width: min(560px, 100%); padding: 28px 30px 24px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 30px 80px #000c }
+.menuhead { display: flex; align-items: center; gap: 16px; margin-bottom: 22px }
+.menuhead .sigil { width: 54px; height: 54px; font-size: 24px }
+.menuhead h1 { margin: 0; font: 800 44px/1 var(--display); letter-spacing: 6px; color: #e8e9dc }
+.menuhead p { margin: 4px 0 0; font-size: 11px; letter-spacing: 2px; color: var(--text-faint) }
+.menulist { display: grid; gap: 8px }
+.menubutton { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; padding: 11px 16px; background: var(--raised); border: 1px solid #3a4b4d; text-align: left }
+.menubutton span { font: 700 18px var(--display); letter-spacing: 1.5px; color: var(--text) }
+.menubutton small { font-size: 10px; letter-spacing: .5px; color: var(--text-faint) }
+.menubutton.primary { background: #243b33; border-color: #5f9a7c }
+.menubutton:hover:not(:disabled) { border-color: var(--gold-line); background: var(--hover) }
+.menubutton:hover:not(:disabled) span { color: var(--gold) }
+.menubutton:disabled { opacity: .45 }
+.outcome .menubutton { align-items: center }
+.menunotice { margin: 14px 0 0; padding: 8px 12px; border-left: 2px solid var(--gold-line); background: #1b2624; font-size: 11px; color: #d6dccf }
+.menuback { margin-bottom: 12px; padding: 6px 10px; background: none; border: 1px solid var(--line); font-size: 10px; letter-spacing: 1px; color: var(--text-dim) }
+.menuback:hover { color: var(--gold); border-color: var(--gold-line) }
+.menupage h2 { margin: 0 0 14px; font: 700 20px var(--display); letter-spacing: 2px; color: var(--gold) }
+.menupage p { font-size: 11px; line-height: 1.65; color: #c4cfc5; margin: 0 0 10px }
+.menupage p b { color: var(--text) }
+.menufoot { color: var(--text-faint) !important; font-size: 10px !important; margin-top: 14px !important }
+.optionrow { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--line-soft) }
+.optionrow b { display: block; font-size: 11px; letter-spacing: 1px; font-weight: 600 }
+.optionrow small { font-size: 10px; color: var(--text-faint) }
+.segmented { display: flex; flex: none; border: 1px solid var(--line) }
+.segmented button { min-width: 46px; padding: 6px 9px; background: none; border: 0; border-left: 1px solid var(--line); font-size: 10px; color: var(--text-dim) }
+.segmented button:first-child { border-left: 0 }
+.segmented button.on { background: #2b3a33; color: var(--gold) }
+.controls { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 10px }
+.controls th { width: 40%; padding: 5px 8px 5px 0; text-align: left; font-weight: 600; color: var(--gold); vertical-align: top }
+.controls td { padding: 5px 0; color: #c4cfc5; border-bottom: 1px solid var(--line-soft) }
+.help { max-height: min(62vh, 620px); overflow: auto; padding-right: 6px }
+
+footer { height: 30px; flex: none; display: flex; align-items: center; justify-content: space-between; color: #6f8079; font-size: 10px; letter-spacing: 1px }
+
+/* Narrow screens stack the sidebar under the map and let the page scroll. */
+@media (max-width: 900px) {
+  .shell { padding: 0 10px; height: auto }
+  .layout { grid-template-columns: 1fr }
+  .worldwrap { min-height: 480px; flex: none }
+  .sidebar { overflow: visible }
+  .selection { flex: none; max-height: none }
+  .status { display: none }
+  .brand { flex: 1 }
+  .resourcebar { grid-template-columns: 1fr 1fr }
+  .resourcebar > div:nth-child(2) { border-right: 0 }
+  .resourcebar > div:nth-child(-n+2) { border-bottom: 1px solid #2d3b3e }
+  footer { font-size: 9px; gap: 8px }
+  .hint { display: none }
+}
+
+/* Sandbox tools card (replaces the mission guide in sandbox games). */
+.sandboxcard { background: #22261c }
+.sandboxcard .guidehead { cursor: default }
+.sandboxrow { display: flex; align-items: center; gap: 8px; padding: 0 14px 10px; font-size: 10px; letter-spacing: 1px; color: var(--text-faint) }
+.sandboxrow .pause { min-width: 0; margin-left: auto; padding: 6px 10px; font-size: 10px }
