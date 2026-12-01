@@ -49,7 +49,7 @@ The milestone order and the questions that still need the owner's decision are k
 | Check | Result |
 |---|---|
 | `npm run check` (2026-12-01) | exits 0. Runs `npm run lint`, `npm test`, `npm run test:long`, the strict type check and the production bundle |
-| `npm test` (Vitest 3, fast suite) | **249 tests in 35 files, all passing**, about 10 s. Excludes the long battle |
+| `npm test` (Vitest 3, fast suite) | **257 tests in 37 files, all passing**, about 10 s. Excludes the long battle |
 | `npm run test:long` (long-battle harness, `src/game/longBattle.test.ts`) | **66 tests in 1 file, all passing**, about 75–100 s. The stuck-unit defect it found is recorded as an expected-failing test (known issues below) |
 | `npm run bench` (engine step benchmark, not part of the gate) | runs, about 70 s. Measurements are in the [performance log](../orchestration/performance.md) |
 | Strict type check (`tsc -b`) | passes |
@@ -127,21 +127,22 @@ the build history, grouped by area. Not prioritised or scheduled.
 
 The 3D engine is decided in [ADR-0023](adr/0023-the-renderer-is-a-hand-written-3d-engine-a-pure-frame-plan-executed-by-a-thin-webgl2-layer.md)
 and the models in [ADR-0024](adr/0024-models-are-gltf-2-0-binaries-from-licence-cleared-sources-or-project-scripts-each-listed-in-a-checked-manifest.md),
-toward the [GA target](#ga-target). The engine work, in order. None of it is built:
+toward the [GA target](#ga-target). The first step is built: the projection is one
+matrix, shared by the shader, the screen projection and picking. The rest of
+the engine work, in order, none of it built:
 
-1. The projection is one matrix, shared by the shaders, the screen projection and picking; the picture does not change.
-2. Each frame is planned as pure data with draw, triangle and instance counts, then run by a thin WebGL 2 layer.
-3. A perspective orbit camera replaces the overhead view; selection, placement and the marquee land on the ground the player sees. Its record will supersede [ADR-0016](adr/0016-view-bounded-eased-camera-zoom.md).
-4. Terrain is a sampled height grid, drawn in chunks with culling, with materials blended from a per-map weight texture.
-5. Binary glTF models load through one parser in Node and the browser, from a manifest of sources and licences.
-6. Loaded models with named parts, picked by ray; one tank comes first, and the other kinds keep their procedural geometry.
-7. Textured materials, tone mapping and water.
-8. Cascaded shadows fitted to the camera, replacing the single map. Its record will supersede [ADR-0013](adr/0013-shadows-use-a-depth-texture-shadow-map.md).
-9. Fog as a texture, one texel per fog cell, sampled by the shaders.
-10. Billboard particles, decals, and wreck and rubble variants of destroyed equipment.
-11. Vegetation and city buildings placed as props by chunk, with buildings in intact, damaged and destroyed states.
-12. Skinned infantry.
-13. The roster converted domain by domain. Each procedural kind is deleted when its model replaces it, and [ADR-0005](adr/0005-equipment-meshes-are-procedural-game-scale-geometry-from-public-dimensions.md) is superseded when the first loaded model ships.
+1. Each frame is planned as pure data with draw, triangle and instance counts, then run by a thin WebGL 2 layer.
+2. A perspective orbit camera replaces the overhead view; selection, placement and the marquee land on the ground the player sees. Its record will supersede [ADR-0016](adr/0016-view-bounded-eased-camera-zoom.md).
+3. Terrain is a sampled height grid, drawn in chunks with culling, with materials blended from a per-map weight texture.
+4. Binary glTF models load through one parser in Node and the browser, from a manifest of sources and licences.
+5. Loaded models with named parts, picked by ray; one tank comes first, and the other kinds keep their procedural geometry.
+6. Textured materials, tone mapping and water.
+7. Cascaded shadows fitted to the camera, replacing the single map. Its record will supersede [ADR-0013](adr/0013-shadows-use-a-depth-texture-shadow-map.md).
+8. Fog as a texture, one texel per fog cell, sampled by the shaders.
+9. Billboard particles, decals, and wreck and rubble variants of destroyed equipment.
+10. Vegetation and city buildings placed as props by chunk, with buildings in intact, damaged and destroyed states.
+11. Skinned infantry.
+12. The roster converted domain by domain. Each procedural kind is deleted when its model replaces it, and [ADR-0005](adr/0005-equipment-meshes-are-procedural-game-scale-geometry-from-public-dimensions.md) is superseded when the first loaded model ships.
 
 Also outstanding:
 

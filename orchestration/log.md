@@ -108,6 +108,14 @@ gate, and one entry per framework lesson. The orchestrator is the only writer.
 - **WP-043 — generated cities design — in review.** game-developer, read-only, nothing measured. Brief `briefs/WP-043.md`; architecture check requested from architect-reviewer.
 - **WP-044 — ADR-0023 and ADR-0024 (both Proposed), roadmap engine list — accepted.** documentation-engineer. Orchestrator read both records and the roadmap section against the briefs; no existing ADR file changed (`git status docs`: three modified index/roadmap files, two new records). Orchestrator corrected ADR-0024 items 6 and 7 to match what WP-048 builds (`public/models/`, manifest in `assets/`, the project's parser as the format check rather than an external validator).
 
+### WP-045 — The projection is one matrix — accepted 2026-12-01
+
+- **By** game-developer; one remediation (R1). New `src/render/math.ts` (`viewProjection`, `transformPoint`); shader takes `uniform mat4 viewProj`; `projectPoint` and `pickMesh` use the same function.
+- **Code review (code-reviewer): fail, then closed.** Its differential run against the previous `pickMesh` found 291 of 12,095 hit pixels picking a different unit where two faces tie in height, and the mutant `z<=depth` survived. R1 restored the world-Z comparison and added a tie test. Bit-identity with the previous build proved impossible without a second copy of the formula (the matrix rounds x/y differently in the last bits), so the **orchestrator amended the criterion**: within 1e-9 world units the first-listed unit wins, deterministically; elsewhere the winner equals the legacy oracle. Reviewer's other evidence: `projectPoint` within 1.2e-12 px of the previous build over 200,000 cases; Float32 on the GPU no worse (0.0007 px against 0.0010); 18 of 19 mutants red.
+- **Orchestrator checks:** tie test cut from 11.9 s to about 1.3 s (5 px grid) and re-mutated — tolerance removed: red; last-listed wins ties: red. Browser, old and new renderer in one page on one scene (seed 1, 60 steps, 1500 × 1050 buffer) at five camera poses: 3, 50, 3, 67 and 4 differing pixels of 1,575,000 (largest channel delta 50, at edges); new drawn twice: 0; 2,000 sampled picks equal. Draw with `gl.finish()`, five alternating rounds of 100: old 3.12–3.69 ms, new 3.15–3.58 ms.
+- **Gate:** `npm run check` exit 0 on an isolated copy of the last commit plus this package only: lint clean, 257 tests in 37 files, long battle 66, strict build. The shared tree held two other packages under review, so it could not give a clean run.
+- **Left as is:** the overlay `screen()` helper allocates one small object per vertex per frame (it is replaced with the perspective camera, WP-047); the shader upload has no automated test — the browser comparison is its only evidence until WP-012.
+
 ## Framework notes
 
 Lessons about the orchestration itself: bad assignments, contract defects,
@@ -186,3 +194,9 @@ missing gates, wasted context. Each note names what changed as a result.
   scripted play exposed an inert enemy, stuck units and a performance cliff
   that nine reviewed packages had not. Change: gameplay packages are validated
   against the long battle, and its summaries are pasted before and after.
+
+- **Reviewers mutate in a copy, never in the shared tree.** WP-045's and WP-048's reviewers mutated in place while other agents ran tests on the same files; one agent saw a lint error that was another's mutation. From WP-033's reviews on, the contract tells reviewers to copy `src` and the config files to a folder under `TEMP`, link `node_modules` with a junction, mutate there — and never delete that folder recursively while the junction is inside.
+- **Accept a package from an isolated copy when the tree is shared.** `git archive HEAD` into the scratchpad, copy in only the package's files, link `node_modules`, run `npm run check` there. This gave WP-045 a clean gate while two other packages were still in review.
+- **Watch the cost of a new test.** An agent's tie test took 11.9 s and would have doubled the fast suite; contracts for test-heavy work now say the fast suite's budget (about 10 s in total) and ask for per-test durations.
+- **"Bit-identical to before" can be unreachable.** Refactoring arithmetic changes rounding. State the tolerance and the tie rule in the contract instead of "no change".
+- **Security review by fuzzing pays for itself on a parser.** WP-048's reviewer found a 23 s freeze, eight non-`GlbError` crashes and 32 surviving mutants that 102 passing tests had not.

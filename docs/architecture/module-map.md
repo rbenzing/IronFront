@@ -43,10 +43,10 @@ are no runtime import cycles.
 | `simPacing.ts` | `pace`: banks `clamp(elapsed, 0, 50 ms) × game speed` and spends whole 50 ms steps; pure | `game/engine.ts` (`SIM_STEP_MS`) |
 | `newGame.ts` | Draws the seed of a new campaign or sandbox (`freshSeed`), the only use of `Math.random` in `src/ui/` | `game/engine.ts` |
 | `MeshWorld.ts` | The WebGL 2 renderer: shaders, static terrain and vegetation buffer, instanced equipment batches, dynamic geometry, fog cells, shadow map, particles, tactical overlays, GPU resource disposal | `MeshLOD` (and through it `EquipmentMeshes`), `Particles`, `Lighting`, `Shadow`, `Environment`, `Camera`, `game/` read-only |
-| `Camera.ts` | Orthographic overhead camera: project, inverse-project to ground (elevation-aware), pan, zoom-about-cursor, clamping; world size 1240 × 900 | `game/terrain.ts` |
+| `Camera.ts` | Orthographic overhead camera: project (through the engine's one matrix), inverse-project to ground (elevation-aware), pan, zoom-about-cursor, clamping; world size 1240 × 900 | `render/math.ts`, `game/terrain.ts` |
 | `EquipmentMeshes.ts` | Procedural triangle meshes for every catalog kind, split into parts with local transforms; per-kind/team geometry cache | `Suspension.ts`, `game/geometry.ts` |
 | `MeshLOD.ts` | Screen-space component omission: drops parts smaller than ~1.5 px, keeps everything on selected actors | `EquipmentMeshes.ts` |
-| `MeshPicking.ts` | CPU picking against the same visible parts the renderer draws; highest surface wins | `MeshLOD.ts`, `EquipmentMeshes.ts`, `Camera.ts` |
+| `MeshPicking.ts` | CPU picking against the same visible parts the renderer draws, projected by the same matrix; highest surface wins, and the first-listed unit wins a tie | `MeshLOD.ts`, `EquipmentMeshes.ts`, `Camera.ts`, `render/math.ts` |
 | `Particles.ts` | Bounded (4096) seeded particle system: smoke, fire, dust, flash, debris; visual only | `Environment.ts`, `Camera.ts` |
 | `Lighting.ts` | Render-only sun cycle (240 s) | none |
 | `Shadow.ts` | Orthographic light-space matrix enclosing the map | none |
@@ -56,6 +56,14 @@ are no runtime import cycles.
 
 How these pieces behave for the player is described in the
 [UI design](../ui/README.md).
+
+## 3D engine — `src/render/`
+
+The engine of [ADR-0023](../adr/0023-the-renderer-is-a-hand-written-3d-engine-a-pure-frame-plan-executed-by-a-thin-webgl2-layer.md), built in steps. It reads `src/game/`, is used by `src/ui/`, and imports neither `src/ui/` nor React (lint enforces both).
+
+| Module | Responsibility | Depends on |
+|---|---|---|
+| `math.ts` | `viewProjection`: the one view-projection matrix (today the oblique orthographic projection) used by the vertex shader, `projectPoint` and picking; `transformPoint` | — |
 
 ## Tests
 

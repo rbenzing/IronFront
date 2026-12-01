@@ -1,9 +1,14 @@
 import {elevationAt} from '../game/terrain';
+import {viewProjection,transformPoint,HEIGHT_TILT} from '../render/math';
 export interface Camera {x:number;y:number;zoom:number;rotation:number}
 export const defaultCamera=():Camera=>({x:620,y:450,zoom:1,rotation:0});
 export const surfaceHeight=(x:number,y:number)=>y>=700?0:elevationAt(x,y);
-export function projectPoint(x:number,y:number,z:number,c:Camera){const s=Math.sin(c.rotation),t=Math.cos(c.rotation),u=x-c.x,v=y-c.y;return {x:(u*t-v*s)*c.zoom,y:(u*s+v*t-z*.25)*c.zoom};}
-export function screenToGround(x:number,y:number,c:Camera,elevated=false){const u=x/c.zoom,v=y/c.zoom,s=Math.sin(c.rotation),t=Math.cos(c.rotation);const at=(z:number)=>({x:c.x+u*t+(v+z*.25)*s,y:c.y-u*s+(v+z*.25)*t});if(!elevated)return at(0);let lo=-40,hi=40;for(let i=0;i<24;i++){const mid=(lo+hi)/2,p=at(mid);if(mid>surfaceHeight(p.x,p.y))hi=mid;else lo=mid;}return at((lo+hi)/2);}
+/** A 2x2 view makes clip coordinates equal centred screen pixels (clip.x = px.x, clip.y = -px.y). */
+export const PIXEL_VIEW:Readonly<View>=Object.freeze({width:2,height:2});
+const scratch=new Float64Array(16),clip={x:0,y:0,z:0};
+/** Centred screen pixels (y down) of a world point; the same matrix the shaders use, in double precision. */
+export function projectPoint(x:number,y:number,z:number,c:Camera){const p=transformPoint(viewProjection(c,PIXEL_VIEW,scratch),x,y,z,clip);return {x:p.x,y:-p.y};}
+export function screenToGround(x:number,y:number,c:Camera,elevated=false){const u=x/c.zoom,v=y/c.zoom,s=Math.sin(c.rotation),t=Math.cos(c.rotation);const at=(z:number)=>({x:c.x+u*t+(v+z*HEIGHT_TILT)*s,y:c.y-u*s+(v+z*HEIGHT_TILT)*t});if(!elevated)return at(0);let lo=-40,hi=40;for(let i=0;i<24;i++){const mid=(lo+hi)/2,p=at(mid);if(mid>surfaceHeight(p.x,p.y))hi=mid;else lo=mid;}return at((lo+hi)/2);}
 export const WORLD_WIDTH=1240,WORLD_HEIGHT=900,MIN_ZOOM=.35,MAX_ZOOM=2.5;
 /** Canvas size in CSS pixels. */
 export interface View {width:number;height:number}

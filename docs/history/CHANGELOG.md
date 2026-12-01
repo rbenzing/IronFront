@@ -16,6 +16,26 @@ the [roadmap](../roadmap.md).
 
 ---
 
+## Unreleased — the projection is one matrix
+
+- **Renderer:** the battlefield's oblique orthographic projection is now one
+  4×4 view-projection matrix, computed by `viewProjection` in the new
+  `src/render/math.ts`. The vertex shader, `projectPoint` and `pickMesh` all use
+  it; the inlined formula and its three uniforms are gone. This is the first
+  step toward the 3D engine of
+  [ADR-0023](../adr/0023-the-renderer-is-a-hand-written-3d-engine-a-pure-frame-plan-executed-by-a-thin-webgl2-layer.md);
+  the picture is meant to be unchanged.
+- **Picking:** when faces of two units overlap at the same height (within
+  1e-9 world units), the unit listed first is picked. Before, rounding noise
+  decided those pixels.
+- **Lint:** `src/game/` may not import `src/render/`, and `src/render/` may not
+  import `src/ui/` or React.
+- **Validation:** `npm run check` passes on this change alone: lint clean; 257
+  Vitest tests in 37 files; the long battle's 66 tests; strict build. In a
+  browser, the previous and the new renderer drew one scene at five camera
+  positions and differed on at most 67 of 1,575,000 pixels, at triangle edges;
+  2,000 sampled picks agreed; a draw cost about 3.3 ms with either.
+
 ## Unreleased — the enemy's economy works
 
 - **Enemy economy:** the red side starts with the same credits as the player
