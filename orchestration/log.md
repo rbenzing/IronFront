@@ -116,6 +116,13 @@ gate, and one entry per framework lesson. The orchestrator is the only writer.
 - **Gate:** `npm run check` exit 0 on an isolated copy of the last commit plus this package only: lint clean, 257 tests in 37 files, long battle 66, strict build. The shared tree held two other packages under review, so it could not give a clean run.
 - **Left as is:** the overlay `screen()` helper allocates one small object per vertex per frame (it is replaced with the perspective camera, WP-047); the shader upload has no automated test — the browser comparison is its only evidence until WP-012.
 
+### WP-057 — GNU General Public License version 3 — accepted 2026-12-01
+
+- **By** the orchestrator, on the owner's instruction ("setup a GNU v3 license"). Implemented directly: three small file changes.
+- `LICENSE` is the text published at gnu.org/licenses/gpl-3.0.txt, downloaded, not retyped: 35,149 bytes, 674 lines, SHA-256 `3972dc97…fb36986`. `package.json` carries `"license": "GPL-3.0-only"`; the README states the licence.
+- **Choices to confirm with the owner (backlog D3):** "version 3 only" rather than "or any later version" (the narrower grant can be widened later by the copyright holder; the wider one cannot be withdrawn); the copyright line names "the IRONFRONT authors".
+- **Compatibility checked by reading `package.json`:** runtime dependencies are React and React DOM (MIT); development tools are MIT or Apache-2.0. The asset policy (CC0 and CC-BY only, ADR-0024) is unaffected.
+
 ## Framework notes
 
 Lessons about the orchestration itself: bad assignments, contract defects,

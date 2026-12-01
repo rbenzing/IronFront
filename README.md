@@ -156,7 +156,12 @@ place that answers it.
 
 ## 📄 License
 
-No licence has been chosen yet.
+IRONFRONT is free software under the GNU General Public License, version 3
+(`GPL-3.0-only`). You may run, study, share and modify it under the terms of
+that licence, and it comes with no warranty. The full text is in
+[LICENSE](LICENSE).
+
+Copyright © 2026 the IRONFRONT authors.
 
 ---
 
