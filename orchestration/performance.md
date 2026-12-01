@@ -14,8 +14,9 @@ when other processes are busy, so compare runs taken together.
 | Simulation step, 100 units in combat | mean ≤ 25 ms (half the 50 ms step) | **met** — 25 ms |
 | Simulation step, 200 units in combat | mean ≤ 25 ms | **not met** — 117 ms |
 | Simulation step, 200 units in combat, p95 | ≤ 50 ms (never slower than real time) | **not met** — about 400 ms on 30 samples |
-| Rendered frame, new campaign | no worse than the 8.3 ms display interval on the 120 Hz development display | met — 8.65 ms mean |
-| Presentation cost to the simulation | none: `step()` with the presenter attached is within run-to-run spread of `step()` alone | open — WP-003b-R1 |
+| Rendered frame, new campaign | no worse than the 8.3 ms display interval on the 120 Hz development display | met — 8.44 ms mean with interpolation |
+| Presentation cost to the simulation | none: `step()` with the presenter attached is within run-to-run spread of `step()` alone | **met** — 14.22 ms with, 14.35 ms without (five alternating pairs, 62 actors) |
+| Re-pathing under a jam | 1,000 steps at about 30 actors in well under 1 s however the units are placed | **not met** — up to 37 s (WP-034) |
 
 The 200-unit budgets are the M2 (large landscape) entry bar. A large-map
 battle of the size the GA target implies needs several times that again; the

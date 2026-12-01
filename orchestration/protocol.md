@@ -90,8 +90,14 @@ orchestrator records the evidence in [log.md](log.md).
 | Performance | required when a WP touches a per-frame path; measured before and after | implementer measures, orchestrator re-measures |
 | Documentation | roadmap, changelog and the owning design/architecture page match the code; ADR written if a decision was made | documentation-engineer |
 
-Until `npm run check` exists (WP-001), build verification is `npm test` plus
-`npm run build`.
+When several agents share the working tree, each validates its own paths
+(lint and tests of the files it owns, plus `npx tsc --noEmit -p .`) and reports
+any failure in files it does not own as someone else's. The orchestrator runs
+the full `npm run check` once the tree is quiet; only that run counts for
+acceptance.
+
+Gameplay packages paste the long battle's per-configuration summaries
+(`npm run test:long`) from before and after the change.
 
 ## Definition of done
 

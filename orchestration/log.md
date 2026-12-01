@@ -61,6 +61,29 @@ gate, and one entry per framework lesson. The orchestrator is the only writer.
 - **Review:** orchestrator read the diff; no separate code-reviewer, because equivalence is machine-checked and the reviewer was occupied. Recorded as a deliberate exception to "every code package gets code-reviewer".
 - **Follow-ups filed:** WP-029 (inexact visibility options), pathfinding under WP-022.
 
+### WP-003b — Live loop runs fixed 50 ms steps with interpolated presentation — accepted 2026-12-01
+
+- **Implemented by** game-developer; remediation WP-003b-R1 by game-developer.
+- **Code review (code-reviewer): fail → remediated.** No correctness defect in traced paths; pacing shows no time drift at 30/60/120 Hz. Majors: prototype-linked views slowed `step()` by 14–34% (5 of 5 alternating pairs; a plain-copy control showed none); 32 of 68 mutants survived, including "picking reads raw actors", "capture after step" and "alpha always 0".
+- **R1:** views are reused plain copies; frame body moved into the pure `advanceFrame`; `PresentedScene` owns the presented lists so renderer and picking cannot be fed raw actors; unreachable pacing code deleted; tests 62 → 92 under `src/ui`. Implementer's table kills all 22 named mutants.
+- **Orchestrator verification of R1:** paired step time — engine alone 14.35 ms (sd 0.31), with presenter 14.22 ms (sd 0.29); mutation spot-checks W1 / A2 / P14 fail 1 / 4 / 10 tests, matching the table; read `presentation.ts` and `simPacing.ts`. No second full review round — recorded as a deliberate economy.
+- **Browser gate (orchestrator, 120 Hz):** engine position changed on 32 of 180 frames, drawn position on 180 of 180; paused: 0 of 40 frames moved; resume continues forward from the frozen pose (no backward jump); 20 simulated s per 20.00 wall s; frame time 8.44 ms mean vs 8.33 before; fresh campaign seed; schema-12 save and load with no slide-in; pick at the drawn position of three moving units returns the right unit from the scene's own list.
+- **Orchestrator decision:** banked time is kept across pause, menu and speed changes (amends ADR-0021 decision 3 before its acceptance).
+- **Known limits, recorded in ADR-0022:** up to one step of display lag; box selection uses real positions; effects and weather time are not interpolated; a `halted` flag mutant in `App.tsx` is not caught because the repository has no component tests.
+
+### WP-004 — Long-battle harness with invariants — accepted 2026-12-01
+
+- **Implemented by** tooling-engineer (about 46 minutes; the engine's re-pathing cliff made long runs slow).
+- **Result:** three configurations, 66 tests, about 74 s; 14 invariants plus liveness and determinism. Four mutations against the harness each caught.
+- **Review:** orchestrator checked there is no `skip`/`only`, that the five expected-failing tests correspond to the two reported defects, and ran the gate. No separate reviewer for a test harness.
+- **Orchestrator change:** `npm test` excludes the long battle and stays at about 10 s; `npm run test:long` runs it; `npm run check` runs both.
+- **Defects exposed (filed):** enemy economy deadlock (WP-032), stuck units (WP-033), re-pathing performance cliff (WP-034), credits lost when saving mid-placement (WP-028, now reproduced).
+- **Limit:** seeds barely diversify a quiet battle, because randomness is drawn only at production and medic ticks.
+
+### Cycle 3 gate — 2026-12-01
+
+`npm run check` exit 0: lint clean; fast suite 241 tests in 34 files (about 10 s); long battle 66 tests (about 74 s); strict build.
+
 ### WP-003-D — ADR-0021 design — accepted as a design 2026-12-01
 
 - **By** architect-reviewer (via fallback). ADR-0021 written as `Proposed`; it becomes `Accepted` when WP-003a and WP-003b land.
@@ -131,3 +154,16 @@ missing gates, wasted context. Each note names what changed as a result.
   pixels.** A colour-mask centroid was too noisy to tell motion from lighting
   changes; walking the React tree to the engine and the presented list gave
   exact per-frame positions.
+- **2026-12-01 — Agents working in parallel break the shared gate for each
+  other.** WP-003b-R1 could not get `npm run check` green while WP-004's
+  half-written files were in the tree, and reported `partial` for that reason
+  alone. Change: contracts for parallel batches ask for a scoped check (lint and
+  tests of the agent's own paths, plus a type check) and say the orchestrator
+  runs the full gate once the tree is quiet.
+- **2026-12-01 — A long test in the default suite destroys fast feedback.** The
+  harness took the suite from 10 s to 84 s. Change: separate `test:long` script;
+  the gate runs both.
+- **2026-12-01 — The harness found more than any review.** One package of
+  scripted play exposed an inert enemy, stuck units and a performance cliff
+  that nine reviewed packages had not. Change: gameplay packages are validated
+  against the long battle, and its summaries are pasted before and after.

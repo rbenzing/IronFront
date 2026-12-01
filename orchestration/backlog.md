@@ -53,11 +53,11 @@ accepted first.
 | WP-002 | Production orders never fail silently: a queued unit whose producer is gone is refunded; ordering a unit without its producing building explains why | game-developer | ENGINE | — | accepted |
 | WP-008 | Lint-clean source outside the engine: remove dead code (`armorAspectMultiplier`, `drawPlatformModel`) and fix the violations lint reports, without suppressions (the three in `engine.ts` ride with WP-002-R1, which holds that lock) | game-developer | APP, RENDER | WP-001 | accepted |
 | WP-003a | Deterministic engine per ADR-0021: seeded saved random stream, schema 12 with stable serialization, `step()` defaulting to the 50 ms step, determinism and replay tests, lint ban on `Math.random`/`Date`/`performance` in `src/game/`. The live loop is not switched yet, so the game looks unchanged | game-developer | ENGINE, PKG | WP-002, WP-008 | accepted |
-| WP-003b | Live loop runs fixed 50 ms steps **with render interpolation in the same package** (20 Hz motion without it is a visible regression); pacing function tested; verified in a browser. Brief: [briefs/WP-003b.md](briefs/WP-003b.md) | game-developer | APP, RENDER | WP-003a | review |
+| WP-003b | Live loop runs fixed 50 ms steps **with render interpolation in the same package** (20 Hz motion without it is a visible regression); pacing function tested; verified in a browser. Brief: [briefs/WP-003b.md](briefs/WP-003b.md) | game-developer | APP, RENDER | WP-003a | accepted |
 | WP-005 | Engine-step benchmark and first performance budgets (the ADR-0021 design pass measured about 81 ms per step at 114 actors in a synthetic battle — to be re-measured here) | tooling-engineer | PKG | WP-003a | accepted |
 | WP-027 | Step cost stops growing steeply with actor count: visibility for target acquisition is computed once per step, not per attacker–target pair; measured with WP-005 | game-developer | ENGINE | WP-005 | accepted |
 | WP-029 | Visibility at scale: a per-step visibility snapshot per team, or a precomputed height field for `lineOfSight` — both change results slightly, so designed and reviewed as a behaviour change. Target: the 200-unit budgets in [performance.md](performance.md) | game-developer (design: architect-reviewer) | ENGINE | WP-004 | blocked |
-| WP-004 | Headless long-battle harness and invariants test (AI vs AI, many minutes of simulated time) | tooling-engineer | — (new files) | WP-003a, WP-027 | ready |
+| WP-004 | Headless long-battle harness and invariants test (AI vs AI, many minutes of simulated time) | tooling-engineer | — (new files) | WP-003a, WP-027 | accepted |
 | WP-012 | Browser smoke test: WebGL 2 context is created and a frame draws | tooling-engineer | PKG | WP-001 | ready |
 | WP-017 | Upgrade Vitest to clear the three `npm audit` advisories (vitest 3 → current major; dev-only) | build-engineer | PKG | WP-001 | ready |
 | WP-016 | Adopt the React Compiler purity rules: no ref access during render in `App.tsx` and `World.tsx` (45 findings), verified in a browser | game-developer | APP | WP-003b | blocked |
@@ -67,6 +67,9 @@ accepted first.
 
 | ID | Title | Agent | Locks | Deps | State |
 |---|---|---|---|---|---|
+| WP-032 | The enemy's economy no longer deadlocks: same starting credits as the player (one shared constant), and the planner cannot stall on an unaffordable item with no income. Found by WP-004: red built 0 units in two 10-minute battles | game-developer | ENGINE | WP-004 | in-progress |
+| WP-033 | Units with a move order do not stand still for a minute: harvesters jam against each other near ore fields and the economy stalls (seed 1, step 2400, harvester #7). Recorded as expected-failing in the long battle | game-developer | ENGINE | WP-032 | blocked |
+| WP-034 | Re-pathing does not fall off a cliff when units jam: dynamic A* scans all actors per cell; 1,000 steps go from 0.5 s to 37 s at about 29 actors (seed 7). Add a jam scenario to the benchmark | game-developer | ENGINE | WP-033 | blocked |
 | WP-006 | Career record is truthful: `deployments`, `assists`, discipline for both teams | game-developer | ENGINE | WP-003a | blocked |
 | WP-007 | Production queue per domain, so a ship does not block infantry | game-developer | ENGINE, APP | WP-003a | blocked |
 | WP-009 | Fog and explored-ground marking respect line of sight | game-developer | ENGINE, RENDER | WP-003a | blocked |
@@ -75,7 +78,7 @@ accepted first.
 | WP-014 | Dimmed fog layer for explored-but-unobserved ground | game-developer | RENDER | WP-009 | blocked |
 | WP-018 | Enemy build queue cannot stall when every candidate site is blocked (found in WP-002) | game-developer | ENGINE | WP-003a | blocked |
 | WP-019 | Engine messages are a short log with priority, not one slot that combat chatter overwrites (found in WP-002 review: a refund notice survived 8 of 60 steps under fire) | game-developer | ENGINE, APP | WP-003a | blocked |
-| WP-028 | A save taken while a structure is awaiting placement does not lose its credits (`buy` charges before placement; `restore` clears `placement`) — found by reading in the ADR-0021 design pass, not reproduced | game-developer | ENGINE | WP-003a | blocked |
+| WP-028 | A save taken while a structure is awaiting placement does not lose its credits (`buy` charges before placement; `restore` clears `placement`) — found by reading in the ADR-0021 design pass, reproduced by the long-battle harness | game-developer | ENGINE | WP-003a | ready |
 | WP-025 | Build cards lock, with the reason, when the producing building is missing (found in WP-002 review: `App.tsx` checks prerequisites and credits only) | game-developer | APP | WP-003a | blocked |
 
 ### M2 Large landscape
@@ -112,3 +115,4 @@ Not scheduled until answered. P-questions shape the GA target itself.
 | D2 | Carrier air operations and submarine stealth: build them, or correct the flavour text? | Scope call; assumed "build" under the GA roster target unless told otherwise |
 | D3 | Which licence? Create a git remote and CI? | Needs the owner's choice, an account and permissions |
 | D4 | Faction asymmetry and a campaign mission framework: in GA or after? | Scope call. Multiplayer is out of the GA target as stated |
+| D5 | Enemy starting credits were raised to match the player's (WP-032) so the opponent can function. Keep parity, or replace with difficulty levels? | Balance choice made to fix a defect; the owner may prefer another rule |
