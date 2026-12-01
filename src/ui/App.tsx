@@ -1,10 +1,12 @@
-import {useCallback,useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import World from './World';
 import Menu,{type MenuMode} from './Menu';
 import UnitCard from './UnitCard';
 import {GameEngine,catalog,lineKinds,type Kind,type Domain} from '../game/engine';
 import {setTerrain} from '../game/terrain';
 import {guideBaseline,guideSteps,type GuideProgress} from './guide';
+import {advanceFrame,presentationOf} from './presentation';
+import {newCampaignEngine,newSandboxEngine} from './newGame';
 import {loadCampaign,loadOptions,saveCampaign,saveInfo,saveOptions,type Options} from './storage';
 
 const domains:Domain[]=['structure','infrastructure','infantry','vehicle','aircraft','naval'];
@@ -18,7 +20,6 @@ const tabHelp:Record<Domain,string>={
  aircraft:'Aircraft need an Air Command.',
  naval:'Ships need a Naval Yard on the southern coast.',
 };
-const MAX_STEP_MS=50;
 const clock=(ms:number)=>`${Math.floor(ms/60000).toString().padStart(2,'0')}:${Math.floor(ms/1000%60).toString().padStart(2,'0')}`;
 
 export default function App(){
@@ -36,24 +37,25 @@ export default function App(){
  const progress=useRef<GuideProgress>({selected:false,commanded:false});
  const [baseline,setBaseline]=useState(()=>guideBaseline(engine));
  const halted=paused||menu!==null;
+ /** Render-side poses and the banked fraction of a step; one per engine, so a new or loaded game never inherits poses (ADR-0022). */
+ const presentation=useMemo(()=>presentationOf(engine),[engine]);
 
  /** Swap in a new or loaded campaign: fresh camera (World remount), guide and HUD state. */
  const startGame=(next:GameEngine)=>{setTerrain(next.terrain);setEngine(next);setGameId(v=>v+1);setBaseline(guideBaseline(next));progress.current={selected:false,commanded:false};setPaused(false);setHoverKind(null);setScreen('game');setMenu(null);setNotice(null);};
- const newCampaign=()=>startGame(new GameEngine());
- const newSandbox=()=>startGame(new GameEngine({sandboxSeed:Math.floor(Math.random()*1e9)}));
+ const newCampaign=()=>startGame(newCampaignEngine());
+ const newSandbox=()=>startGame(newSandboxEngine());
  const loadSaved=()=>{const next=new GameEngine(),result=loadCampaign(next);if(result==='loaded')startGame(next);else setNotice(result==='missing'?'No saved campaign found.':'The saved campaign is corrupt or from an incompatible build.');};
  const save=useCallback(()=>{if(engine.sandbox){engine.message='Sandbox sessions are not saved.';setNotice('Sandbox sessions are not saved.');refresh(v=>v+1);return;}const ok=saveCampaign(engine);engine.message=ok?'Campaign saved locally, including every unit career record.':'Save failed: browser storage is unavailable or full.';setNotice(ok?'Campaign saved.':'Save failed: browser storage is unavailable or full.');refresh(v=>v+1);},[engine]);
  const changeOptions=(o:Options)=>{setOptions(o);saveOptions(o);};
 
- // Simulation loop: fixed-size sub-steps so higher game speeds never feed the engine oversized time steps.
+ // Simulation loop (ADR-0021): whole SIM_STEP_MS steps only. The banked remainder lives in `presentation`, so it survives
+ // pause, menus and speed changes and alpha resumes where it froze; only the frame clock restarts with the effect.
  useEffect(()=>{
   if(screen!=='game')return;
   let frame=0,last=performance.now();
-  const loop=(now:number)=>{let remaining=Math.min(MAX_STEP_MS,now-last)*options.gameSpeed;last=now;
-   if(!halted)while(remaining>0){const dt=Math.min(MAX_STEP_MS,remaining);engine.step(dt);remaining-=dt;}
-   refresh(v=>v+1);frame=requestAnimationFrame(loop);};
+  const loop=(now:number)=>{advanceFrame(engine,presentation,now-last,options.gameSpeed,halted);last=now;refresh(v=>v+1);frame=requestAnimationFrame(loop);};
   frame=requestAnimationFrame(loop);return()=>cancelAnimationFrame(frame);
- },[engine,screen,halted,options.gameSpeed]);
+ },[engine,presentation,screen,halted,options.gameSpeed]);
 
  useEffect(()=>{
   if(screen!=='game')return;
@@ -99,7 +101,7 @@ export default function App(){
    <div className="battle">
     <div className="battlehead"><span><b>◈</b> THEATER MAP / {engine.sandbox?'SANDBOX':'IRON VALLEY'}</span><span>SECTOR 07 <em className={halted?'paused':''}>● {halted?'PAUSED':'LIVE SIMULATION'}</em></span></div>
     <div className="worldwrap">
-     <World key={gameId} simulationTime={engine.tick} actors={engine.visibleActors} projectiles={engine.visibleProjectiles} effects={engine.visibleEffects} visionSources={engine.visionSources} explored={(x,y)=>engine.isExplored(x,y)} oreFields={engine.oreFields.filter(f=>engine.isExplored(f.x,f.y))}
+     <World key={gameId} presentation={presentation} simulationTime={engine.tick} actors={engine.visibleActors} projectiles={engine.visibleProjectiles} effects={engine.visibleEffects} visionSources={engine.visionSources} explored={(x,y)=>engine.isExplored(x,y)} oreFields={engine.oreFields.filter(f=>engine.isExplored(f.x,f.y))}
       panSpeed={options.panSpeed} zoomSpeed={options.zoomSpeed} smoothZoom={options.smoothZoom} active={menu===null}
       placement={placing?{spacing:lineKinds[placing],cost:catalog[placing].cost,check:(x,y)=>engine.placementError(placing,x,y)}:null}
       onSelect={(x,y,add,id)=>{if(id!==undefined)engine.selectById(id,add);else engine.selectAt(x,y,add);refresh(v=>v+1);}}
