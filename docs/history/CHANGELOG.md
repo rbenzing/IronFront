@@ -16,6 +16,135 @@ the [roadmap](../roadmap.md).
 
 ---
 
+## Unreleased — the projection is one matrix
+
+- **Renderer:** the battlefield's oblique orthographic projection is now one
+  4×4 view-projection matrix, computed by `viewProjection` in the new
+  `src/render/math.ts`. The vertex shader, `projectPoint` and `pickMesh` all use
+  it; the inlined formula and its three uniforms are gone. This is the first
+  step toward the 3D engine of
+  [ADR-0023](../adr/0023-the-renderer-is-a-hand-written-3d-engine-a-pure-frame-plan-executed-by-a-thin-webgl2-layer.md);
+  the picture is meant to be unchanged.
+- **Picking:** when faces of two units overlap at the same height (within
+  1e-9 world units), the unit listed first is picked. Before, rounding noise
+  decided those pixels.
+- **Lint:** `src/game/` may not import `src/render/`, and `src/render/` may not
+  import `src/ui/` or React.
+- **Validation:** `npm run check` passes on this change alone: lint clean; 257
+  Vitest tests in 37 files; the long battle's 66 tests; strict build. In a
+  browser, the previous and the new renderer drew one scene at five camera
+  positions and differed on at most 67 of 1,575,000 pixels, at triangle edges;
+  2,000 sampled picks agreed; a draw cost about 3.3 ms with either.
+
+## Unreleased — the enemy's economy works
+
+- **Enemy economy:** the red side starts with the same credits as the player
+  (one shared constant; it had 1,600, which could not cover a power station, a
+  refinery and a harvester, so it never earned and never built a unit). When it
+  has no refinery–harvester pair and cannot afford the item it wants, the planner
+  builds a Stryker MGS instead of waiting forever; while earning, it waits.
+  Save format unchanged; a save without enemy credits restores to the shared
+  starting amount.
+- **Validation:** `npm run check` passes: lint clean; 249 Vitest tests in 35
+  files; the long battle's 66 tests, in which the enemy now builds units on both
+  unfunded seeds (0 → 5 units in 10 simulated minutes) and no invariant changed;
+  strict build. Independently checked over 12,000 steps on three seeds with an
+  idle player: income pair by step 845, no stall. The enemy is still slow to
+  field combat units — see the [roadmap](../roadmap.md).
+
+---
+
+## Unreleased — fixed-step live loop, interpolated battlefield, long-battle harness, engine benchmark
+
+- **Fixed-step live loop:** the game advances only in whole 50 ms steps
+  (`SIM_STEP_MS`), banked from wall time at the game speed and never caught up
+  after a long frame. Pause, menus and speed changes keep the banked remainder;
+  a new or loaded game starts with none ([ADR-0021](../adr/0021-the-simulation-advances-in-fixed-50-ms-steps-with-a-saved-seeded-random-stream.md),
+  Accepted).
+- **Fresh campaign and sandbox seeds:** each new campaign and sandbox draws its
+  seed in the UI (`src/ui/newGame.ts`); a loaded game keeps its saved seed.
+- **Interpolated battlefield:** units and shots are drawn between their poses
+  before and after the latest step, from one presented scene that the renderer
+  and picking both read. Effects and weather time still advance per step
+  ([ADR-0022](../adr/0022-the-battlefield-is-drawn-from-interpolated-poses-of-one-presented-scene.md)).
+- **Target acquisition faster, same choices:** cheap tests run before line of
+  sight, and line of sight runs only for a candidate nearer than the best so far.
+  Chosen targets are unchanged. Timings are in the
+  [performance log](../../orchestration/performance.md).
+- **Long-battle harness:** `npm run test:long` plays scripted battles against the
+  built-in enemy planner, checking invariants throughout and save/restore identity.
+  It recorded three engine defects (D1–D3) and reproduced a fourth (save loses a
+  pending placement); all four are known issues in the [roadmap](../roadmap.md).
+- **Engine benchmark:** `npm run bench` times `GameEngine.step` alone in combat at
+  four army sizes. It is not part of `npm run check`.
+- **Validation:** `npm run check` exits 0: `eslint . --max-warnings 0` is clean;
+  `npm test` runs 241 Vitest tests in 34 files (about 10 s); `npm run test:long`
+  runs 66 tests in 1 file (about 74 s); strict `tsc -b` and `vite build` pass. In
+  a real browser on a 120 Hz display, drawn positions changed on every frame while
+  the engine moved on 32 of 180; pause froze and resume carried on without a
+  backward jump; a save wrote schema 12 and load restored the same seed, clock and
+  unit count; picks at the drawn positions of three moving units chose the right unit.
+
+---
+
+## Unreleased — deterministic engine step (engine side)
+
+- **Seeded simulation:** `GameEngine` draws all of its randomness from one seeded
+  stream (`src/game/random.ts`) instead of `Math.random()`. The engine step
+  defaults to a fixed 50 ms (`SIM_STEP_MS`). Two engines with the same seed and
+  the same calls produce the same saved state, and a restored game continues as
+  an uninterrupted one does ([ADR-0021](../adr/0021-the-simulation-advances-in-fixed-50-ms-steps-with-a-saved-seeded-random-stream.md),
+  Accepted). In this part of the build the live game loop was unchanged; the
+  section above changes it.
+- **Lint:** under `src/game/`, `Math.random`, `Date`, `performance` and `crypto`
+  are banned, including through `globalThis`, `window` or `self`.
+- **Save schema 11 → 12:** the save adds the random-stream state and no longer
+  writes `message`, which was saved but never read on load. Object keys are
+  written in sorted order. Saves from versions 1 to 11 still load; a save without
+  a random-stream state continues from the default seed, and explored ground is
+  re-derived on load only when the save has no explored grid.
+- **Restore hardening:** a production queue that is not an array loads as empty
+  instead of rejecting the save; null or non-object queue entries and entries
+  with an invalid `remaining` are dropped; a missing or invalid `total` defaults
+  to `remaining`.
+- **Validation:** `npm run check` exits 0: `eslint . --max-warnings 0` is clean;
+  187 Vitest tests in 31 files pass, including the new `determinism.test.ts` and
+  `random.test.ts`; strict `tsc -b` and `vite build` pass. Beyond the committed
+  tests, an independent QA pass found identical results for same-seed runs and
+  for save, restore and continue in a 1,600-step mixed battle, a 4,000-step enemy
+  planner run, a seeded sandbox, a legacy version 3 save, and 423 saves written by
+  the previous engine, which restore to the same state (apart from the intended
+  explored-ground change).
+
+---
+
+## Unreleased — lint gate, production failures made visible, dead code removed
+
+- **Lint gate:** `npm run lint` runs ESLint 9 with a flat config
+  (`eslint.config.js`): JS and TypeScript recommended rules, the two classic
+  react-hooks rules, and the [ADR-0001](../adr/0001-simulation-is-plain-typescript-independent-of-react-and-rendering.md)
+  import boundary for `src/game/`, with one exempt test file. `npm run check`
+  runs lint, tests, the strict type check and the production build. The React
+  Compiler purity rules are not yet adopted.
+- **Production orders never fail silently:** outside sandbox, ordering a unit
+  whose producing building is missing is refused with "Requires <building>." and
+  no credits are taken. If the producer is lost while its unit is at the head of
+  the production queue, the item is removed and its full cost refunded, with a
+  message, even during a brownout. "Ready for deployment" appears only when a
+  unit spawns. Loading a save drops production-queue entries that are not
+  producible units. Save schema unchanged (11).
+- **Dead code removed:** `armorAspectMultiplier` and its test, the unused Canvas
+  2D `drawPlatformModel`, and three unused locals in `MeshWorld.ts`. The save
+  and camera handlers in `App.tsx` and `World.tsx` are stable callbacks listed in
+  their effects' dependencies. No behaviour change.
+- **Validation:** `npm run check` passes: `eslint .` reports 0 problems; 140
+  Vitest tests in 29 files pass, including 23 in the new `production.test.ts`;
+  strict `tsc -b` and `vite build` pass. Browser check with Playwright on the dev
+  server: new campaign starts, WebGL 2 battlefield draws, Ctrl+S saves, wheel zoom
+  and arrow-key pan work, no console errors. No long play-test.
+
+---
+
 ## Unreleased — interface overhaul, explored terrain and sandbox
 
 - **Layout:** the command interface fits a 1280×1024 screen with no page scroll;

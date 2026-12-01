@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {advanceProjectile,ammunitionLoadout,armorRating,createProjectile,impactZone,resolveArmor,subsystemDamage,weaponProfile} from './combat';
+import {advanceProjectile,armorRating,createProjectile,impactZone,resolveArmor,subsystemDamage,weaponProfile} from './combat';
 import {GameEngine} from './engine';
 
 describe('Build 1.1 combat model',()=>{

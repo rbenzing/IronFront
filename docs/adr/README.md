@@ -36,15 +36,19 @@ stood that day. Each one names the build where the decision took effect.
 | [0018](0018-title-and-pause-menus-with-a-single-local-persistence-module.md) | Title and pause menus with a single local persistence module | Accepted |
 | [0019](0019-mission-guide-derived-from-game-state.md) | Mission guide derived from game state | Accepted |
 | [0020](0020-sandbox-mode-with-seeded-terrain-layouts.md) | Sandbox mode with seeded terrain layouts | Accepted |
+| [0021](0021-the-simulation-advances-in-fixed-50-ms-steps-with-a-saved-seeded-random-stream.md) | The simulation advances in fixed 50 ms steps with a seeded random stream saved in the game state | Accepted |
+| [0022](0022-the-battlefield-is-drawn-from-interpolated-poses-of-one-presented-scene.md) | The battlefield is drawn from poses interpolated between simulation steps, from one presented scene shared by the renderer and picking | Accepted |
+| [0023](0023-the-renderer-is-a-hand-written-3d-engine-a-pure-frame-plan-executed-by-a-thin-webgl2-layer.md) | The renderer is a hand-written 3D engine: a pure frame plan executed by a thin WebGL 2 layer | Proposed |
+| [0024](0024-models-are-gltf-2-0-binaries-from-licence-cleared-sources-or-project-scripts-each-listed-in-a-checked-manifest.md) | Models are glTF 2.0 binaries from licence-cleared sources or project scripts, each listed in a checked manifest | Proposed |
 
-New records continue from **0021**; append a row to the end of this table for
+New records continue from **0025**; append a row to the end of this table for
 each.
 
 ## Rules
 
 - **One decision per record.** A record that decides three things cannot be
   superseded cleanly.
-- **Numbers are permanent.** Take the next free number (currently **0021**).
+- **Numbers are permanent.** Take the next free number (currently **0025**).
   Never reuse, renumber or fill a gap.
 - **Accepted records are not rewritten.** A changed decision gets a new record
   that supersedes the old one; the old one's status becomes

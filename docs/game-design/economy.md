@@ -7,7 +7,7 @@ Credits, power, ore and the production pipeline. Values are from
 
 | | Blue (player) | Red (enemy) |
 |---|---|---|
-| Credits | 3,200 | 1,600 (separate enemy budget) |
+| Credits | 3,200 | 3,200 (its own budget, the same starting amount) |
 | Structures | Command HQ, 2 × Power Station, Ore Refinery, Training Barracks, Vehicle Works | Command HQ, Power Station, Vehicle Works |
 | Units | Ore Harvester, Rifle Squad, Main Battle Tank | Main Battle Tank, Rocket Trooper |
 
@@ -84,11 +84,15 @@ The build menu is split into tabs by domain, but the queue is shared: a ship at
 the head of the queue holds up the infantry behind it.
 
 An order is refused when credits are short or a prerequisite is missing (see the
-**Requires** column in [units](units.md)). Aircraft and ships also need an Air
-Command or Naval Yard to exist when ordered.
+**Requires** column in [units](units.md)). Outside sandbox, it is also refused
+when its producing building does not exist, with `Requires <building>.` and no
+credits taken. Infantry need a Training Barracks, vehicles a Vehicle Works,
+aircraft an Air Command and ships a Naval Yard.
 
-Known issue: if the producing building is destroyed before an item completes,
-the item is consumed without spawning. See the [roadmap](../roadmap.md).
+The producing building is checked on every simulation step, including during a
+brownout. If the head of the queue has lost its producer, the item is removed and
+its full cost is refunded, and the message says so. A unit is announced as ready
+for deployment only when it has spawned.
 
 ## Construction
 
@@ -126,7 +130,10 @@ The red side follows the same rules with its own budget, with three differences:
   the enemy picks one thing to build, in priority order: power (if generation is
   within 45 of demand), refinery, factory, harvester, repair depot, logistics
   truck, recovery vehicle; then, if the player has aircraft, barracks → radar →
-  M-SHORAD (each a prerequisite of the next); otherwise a Stryker MGS.
+  M-SHORAD (each a prerequisite of the next); otherwise a Stryker MGS. If it
+  has no refinery–harvester pair to earn with and cannot afford the item it
+  wants, it builds a Stryker MGS instead of waiting for credits that will never
+  arrive; while it is earning, it waits.
 - **Timed queue.** The enemy reserves the cost and builds one item at a time,
   taking `max(1.5 s, cost × 5 ms)`. Structures are produced by its HQ (no power
   needed); units by its Vehicle Works (power needed). Sites are searched on

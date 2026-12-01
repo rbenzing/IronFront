@@ -29,17 +29,25 @@ placement preview, particles and the GPU resources.
 
 Two `requestAnimationFrame` loops run side by side.
 
-**Simulation loop** (`src/ui/App.tsx`). Each frame measures the elapsed wall
-time, clamps it to **50 ms**, and calls `engine.step(dt)` unless the game is
-paused. It then bumps a React state counter, so the whole shell re-renders every
-frame. There is no fixed timestep: `dt` is whatever the browser frame took, up to
-50 ms.
+**Simulation loop** (`src/ui/App.tsx`, through `advanceFrame` in
+`src/ui/presentation.ts`). Each frame banks the elapsed wall time, clamped to
+**50 ms** and scaled by the game speed, in a pure function (`pace` in
+`src/ui/simPacing.ts`). The simulation then runs only whole **50 ms** steps,
+`engine.step(SIM_STEP_MS)`, so the engine always sees the same step size. Each frame's
+wall time is clamped to one step before the speed applies, so a long frame runs
+at most ⌈game speed⌉ steps and the time it lost is not made up later ([ADR-0021](../adr/0021-the-simulation-advances-in-fixed-50-ms-steps-with-a-saved-seeded-random-stream.md)).
+Pause and the menus bank nothing. The banked remainder is presentation state held
+per game and is never saved. The loop then bumps a React state counter, so the
+whole shell re-renders every frame.
 
 **Render loop** (`src/ui/World.tsx`). The canvas component starts its own
-`requestAnimationFrame` loop that calls `renderer.draw(...)` with the latest
-actors, projectiles, effects, vision sources and ore fields. These arrive as
-React props and are copied into refs each render, so the draw loop always reads
-the newest values without being restarted.
+`requestAnimationFrame` loop. Each frame it draws through a `PresentedScene`
+(`src/ui/presentation.ts`): the actors and projectiles are posed between their
+poses before the latest step and their live poses, at the banked fraction
+`alpha`, and the renderer draws those posed copies with the effects, vision
+sources and ore fields it is given ([ADR-0022](../adr/0022-the-battlefield-is-drawn-from-interpolated-poses-of-one-presented-scene.md)).
+The props reach the loop through refs, so it always reads the newest values
+without being restarted.
 
 ### Inside `GameEngine.step(dt)`
 
@@ -64,33 +72,62 @@ the newest values without being restarted.
 
 ### Determinism, honestly
 
-Several parts are pure functions of position and simulation time for the
-active terrain layout — terrain, elevation, slope, weather, vegetation
-placement — and the particle system and
-vegetation use seeded generators. The engine step itself is **not**
-deterministic: `dt` follows the browser frame rate, and `Math.random()` is used
-for the spawn offset of produced units and for medic healing. Do not rely on
-replaying a command log to reproduce a battle. See
-[ADR-0003](../adr/0003-terrain-and-weather-are-pure-functions-not-saved-state.md).
+The engine is deterministic under a fixed step
+([ADR-0021](../adr/0021-the-simulation-advances-in-fixed-50-ms-steps-with-a-saved-seeded-random-stream.md)):
+
+- All randomness comes from one seeded stream whose state is saved
+  (`src/game/random.ts`; the state is held by `GameEngine` in `engine.ts`).
+  Lint bans `Math.random`, `Date`, `performance` and `crypto` under `src/game/`.
+- `step()` advances by `SIM_STEP_MS` (50 ms) when called without an argument, and
+  the live loop calls it with nothing else. Two engines with the same seed and the
+  same calls give the same saved state, and a restored game continues exactly as
+  an uninterrupted one does.
+- Each new campaign and sandbox draws its seed in the UI (`src/ui/newGame.ts`);
+  the engine only receives the number. A loaded game keeps the seed it was saved
+  with.
+- The live session is reproducible on one build and one JavaScript engine: from
+  its seed and the calls made at each step. No replay recorder exists yet; no
+  command log is written, so a session cannot be replayed from the game. That is
+  outstanding work in the [roadmap](../roadmap.md).
+- Presentation state (the banked time and `alpha`) is never saved and never read by
+  `src/game/`, so it cannot change the simulation.
+- The promise covers one build on one JavaScript engine. Floating-point and
+  trigonometric results can round differently in other browsers, so a save is
+  not guaranteed to continue identically there.
+
+Terrain, elevation, slope, weather and vegetation placement are pure functions
+of position and simulation time for the active terrain layout
+([ADR-0003](../adr/0003-terrain-and-weather-are-pure-functions-not-saved-state.md)),
+and the particle system and vegetation use seeded generators.
 
 ## Data flow: GameEngine → React → WebGL
 
 ```
 GameEngine (React state in App.tsx; replaced on new campaign, load or sandbox)
-   │  step(dt) mutates actors, projectiles, effects, economy
+   │  step(SIM_STEP_MS) mutates actors, projectiles, effects, economy
+   │  presentation (per game) captures each actor's and shot's pose before a step
    ▼
 App.tsx re-renders every frame
    │  passes engine.visibleActors, visibleProjectiles, visibleEffects,
-   │  visionSources, oreFields, simulation tick, placement preview
+   │  visionSources, oreFields, simulation tick, placement preview,
+   │  and the game's presentation (banked fraction alpha)
    ▼
-World.tsx copies props into refs
-   │
+World.tsx copies props into refs; its render loop calls PresentedScene.draw
+   │  poses the actors and shots at alpha into the scene's own lists
    ▼
 MeshWorld.ts draw(): build per-frame geometry (fog cells, projectiles,
 ore, articulated part poses) → shadow depth pass → main lit pass
 (static terrain buffer, instanced equipment, dynamic geometry)
 → transparent particle batches → screen-aligned tactical overlays
 ```
+
+The renderer receives only the scene's posed copies, never the engine's actors.
+Picking reads the same posed lists: `PresentedScene.pick` calls the shared CPU
+picking function on the lists the renderer just drew, so the unit a click selects
+is the unit drawn at that point ([ADR-0007](../adr/0007-picking-intersects-the-same-cpu-geometry-the-renderer-draws.md),
+[ADR-0022](../adr/0022-the-battlefield-is-drawn-from-interpolated-poses-of-one-presented-scene.md)).
+Box selection and commands still use the engine's real positions, so a fast unit
+at the edge of a box can differ from its drawn position by up to one step.
 
 Fog of war is applied **before** rendering: `App.tsx` hands the renderer only
 the actors, projectiles and effects the player's side can see (see
@@ -129,8 +166,10 @@ inspector. See [terrain, weather and mobility](../game-design/terrain-weather-mo
 
 `GameEngine.serialize()` writes the whole simulation state as JSON with a schema
 `version`; `restore()` accepts every earlier version and fills missing fields
-with defaults. The UI stores it in `localStorage` under the key
-`ironfront-save-v1` (save handling was moving into `src/ui/storage.ts` while
-these docs were written).
-Terrain is not saved because it is recomputed from position. See
+with defaults. The saved state includes the state of the seeded random stream,
+so a restored game continues as it would have uninterrupted
+([ADR-0021](../adr/0021-the-simulation-advances-in-fixed-50-ms-steps-with-a-saved-seeded-random-stream.md)). The UI stores it in `localStorage` under the key
+`ironfront-save-v1`, through `src/ui/storage.ts`.
+Terrain is not saved; it is recomputed from the layout the game was started with
+(the campaign map, or a sandbox seed, per [ADR-0020](../adr/0020-sandbox-mode-with-seeded-terrain-layouts.md)). See
 [ADR-0010](../adr/0010-saves-are-versioned-json-in-localstorage-migrated-on-load.md).
