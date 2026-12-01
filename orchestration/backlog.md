@@ -103,7 +103,8 @@ Decomposed when M1 is accepted; listed so the order is visible.
 |---|---|---|---|
 | WP-015 | Strategic and tactical enemy planner beyond the fixed build order (research first) | M3 | WP-013 |
 | WP-030 | Roads as a network the simulation routes and supplies on | M4 | WP-022 |
-| WP-031 | Generated cities: seeded generation into the landscape, traversable streets, destructible buildings. Decomposed from the WP-043 design | M4 | WP-030, WP-043 |
+| WP-056 | [C1] City generator: pure `src/game/city.ts` under the interface in [briefs/WP-043.md](briefs/WP-043.md) — deterministic, samplers injected, streets wide enough for the widest ground unit, no module state. New files only, no lock; `ready` | M4 | WP-043 |
+| WP-031 | Generated cities in play: damage and rubble state (C2), engine integration (C3), save schema 13 with seed, world size and generator version (C4), streets in the road network (C5), renderer data and attack orders (C6) | M4 | WP-056, WP-013, WP-021, WP-022, WP-030 |
 | WP-040 | Roster audit against a 2020+ era; carrier air operations and submarine stealth | M5 | owner decision D2 |
 
 ### M6 Visual fidelity — design first
@@ -116,7 +117,7 @@ decomposed from the briefs.
 |---|---|---|---|---|---|
 | WP-041 | Design: the hand-written 3D engine — camera, terrain, model loading, materials and lighting, culling, picking — as an incremental migration from today's renderer, with budgets and an ordered package list. Brief: [briefs/WP-041.md](briefs/WP-041.md) | architect-reviewer | — | — | accepted |
 | WP-042 | Research: where free, licence-cleared models and textures come from, what the licences require, and which modelling and conversion steps agents can run headlessly. Brief: [briefs/WP-042.md](briefs/WP-042.md). Reported `partial`: policy is settled, per-asset licences and counts are verified when each asset is sourced | research-analyst | — | — | accepted |
-| WP-043 | Design: cities generated into the landscape — seeded generation, representation, destruction, pathing, save impact, cost at scale. Brief: [briefs/WP-043.md](briefs/WP-043.md); architecture check pending with WP-041 | game-developer | — | — | review |
+| WP-043 | Design: cities generated into the landscape — seeded generation, representation, destruction, pathing, save impact, cost at scale. Brief with the architecture review's binding amendments: [briefs/WP-043.md](briefs/WP-043.md) | game-developer; architect-reviewer | — | — | accepted |
 | WP-044 | Record the decisions: ADR-0023 (hand-written 3D engine) and ADR-0024 (loaded models, superseding ADR-0005 when the first ships), both Proposed; roadmap outstanding work | documentation-engineer | DOCS | WP-041, WP-042 | accepted |
 
 ### M6 Visual fidelity — the engine
