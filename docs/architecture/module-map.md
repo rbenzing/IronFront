@@ -20,21 +20,28 @@ together at run time.
 | `platforms.ts` | Public-reference platform profiles (dimensions, mass, crew, propulsion, weapons, sources) | types from `engine.ts` |
 | `priorityQueue.ts` | Stable binary min-heap for A*, and `minBy` for target selection | none |
 | `random.ts` | Seeded random stream (mulberry32): `DEFAULT_SEED`, `nextRandomState`, `randomValue`. The stream's state is held and saved by `GameEngine` | none |
+| `battleScript.ts` | The scripted blue player for the long-battle harness: a deterministic policy that uses only public engine methods and no randomness of its own | `engine.ts` (`catalog` and types). Imported only by `longBattle.test.ts` |
+| `benchScenario.ts` | The two-army scenario on Iron Valley for the engine benchmark: builds it, respawns the dead between steps and counts mobile units | `engine.ts` (`GameEngine`, `catalog` and types). Imported only by `engine.bench.ts` |
 
-`engine.ts` imports types *and* values from the others; the others import only
-types from `engine.ts`, and `random.ts` imports nothing, so there are no runtime
-import cycles.
+`engine.ts` imports types *and* values from the others. The others import only
+types from `engine.ts`, except the two harness helpers above, which import values
+from it and are imported by no game module. `random.ts` imports nothing, so there
+are no runtime import cycles.
 
 ## Presentation — `src/ui/`
 
 | Module | Owns | Depends on |
 | ------ | ---- | ---------- |
-| `App.tsx` | The shell: title/game/menu screens, holds the current `GameEngine` (new campaign, load, sandbox) and activates its terrain, runs the simulation loop at the chosen game speed, keyboard shortcuts, HUD (resource bar, mission guide or sandbox card, build menu and info strip, production queue, inspector, tactical orders, outcome banner) | `World.tsx`, `Menu.tsx`, `UnitCard.tsx`, `guide.ts`, `storage.ts`, `game/engine.ts`, `game/terrain.ts` |
+| `App.tsx` | The shell: title/game/menu screens, holds the current `GameEngine` and its presentation (new campaign, load, sandbox) and activates its terrain, runs the simulation loop through `advanceFrame` at the chosen game speed, keyboard shortcuts, HUD (resource bar, mission guide or sandbox card, build menu and info strip, production queue, inspector, tactical orders, outcome banner) | `World.tsx`, `Menu.tsx`, `UnitCard.tsx`, `guide.ts`, `storage.ts`, `presentation.ts`, `newGame.ts`, `game/engine.ts`, `game/terrain.ts` |
 | `Menu.tsx` | Title screen and pause menu (one component, two modes), Options page, How to Play page and the controls table | `storage.ts` |
 | `UnitCard.tsx` | Inspector card for one selected actor: health, career, platform reference data, live systems | `game/` read-only |
 | `guide.ts` | Mission-guide steps derived from engine state plus UI progress flags | `game/engine.ts` |
 | `storage.ts` | Campaign save slot with metadata, and validated player options, over an injectable `Storage` | `game/engine.ts` types |
-| `World.tsx` | The battlefield `<canvas>`, the render loop, pointer/wheel/arrow-key input, selection marquee and placement preview (SVG overlay), camera buttons, the "WebGL 2 required" error | `MeshWorld.ts`, `Camera.ts`, `MeshPicking.ts` |
+| `World.tsx` | The battlefield `<canvas>`, the render loop, pointer/wheel/arrow-key input, selection marquee and placement preview (SVG overlay), camera buttons, the "WebGL 2 required" error. Draws and picks only through the `PresentedScene` | `presentation.ts`, `Camera.ts`, `game/engine.ts` and `game/combat.ts` types |
+| `presentation.ts` | The presented scene of one game (ADR-0022): `advanceFrame` runs a frame's whole steps and captures every pose before each; `PresentedScene` owns the posed lists that the renderer draws and picking reads; the per-game presentation state (banked time and `alpha`) | `interpolation.ts`, `simPacing.ts`, `MeshWorld.ts`, `MeshPicking.ts`, `game/engine.ts` (`SIM_STEP_MS`, `GameEngine`), `game/combat.ts` types |
+| `interpolation.ts` | `PosePresenter`: remembers each actor's and shot's pose before a step and presents plain posed copies at `alpha`; shortest-arc angles; snap distances (24 units for actors, 150 for shots) | `game/engine.ts` and `game/combat.ts` types |
+| `simPacing.ts` | `pace`: banks `clamp(elapsed, 0, 50 ms) × game speed` and spends whole 50 ms steps; pure | `game/engine.ts` (`SIM_STEP_MS`) |
+| `newGame.ts` | Draws the seed of a new campaign or sandbox (`freshSeed`), the only use of `Math.random` in `src/ui/` | `game/engine.ts` |
 | `MeshWorld.ts` | The WebGL 2 renderer: shaders, static terrain and vegetation buffer, instanced equipment batches, dynamic geometry, fog cells, shadow map, particles, tactical overlays, GPU resource disposal | `MeshLOD` (and through it `EquipmentMeshes`), `Particles`, `Lighting`, `Shadow`, `Environment`, `Camera`, `game/` read-only |
 | `Camera.ts` | Orthographic overhead camera: project, inverse-project to ground (elevation-aware), pan, zoom-about-cursor, clamping; world size 1240 × 900 | `game/terrain.ts` |
 | `EquipmentMeshes.ts` | Procedural triangle meshes for every catalog kind, split into parts with local transforms; per-kind/team geometry cache | `Suspension.ts`, `game/geometry.ts` |
@@ -59,7 +66,7 @@ Tests sit beside the code as `*.test.ts`. See the
 
 | File | Purpose |
 | ---- | ------- |
-| `package.json` | Scripts `dev`, `build` (`tsc -b && vite build`), `preview`, `test` (`vitest run`), `lint` (`eslint .`), `check` (lint, test, build); React 19, Vite 6, Vitest 3, ESLint 9, TypeScript 5.8 |
+| `package.json` | Scripts `dev`, `build` (`tsc -b && vite build`), `preview`, `test` (`vitest run`, excluding `longBattle.test.ts`), `test:long` (`vitest run src/game/longBattle.test.ts`), `bench` (`vitest bench --run`), `lint` (`eslint . --max-warnings 0`), `check` (lint, test, test:long, build); React 19, Vite 6, Vitest 3, ESLint 9, TypeScript 5.8 |
 | `eslint.config.js` | ESLint 9 flat config: JS and TypeScript recommended rules, two react-hooks rules, and the ADR-0001 import boundary for `src/game/` (one exempt test file) |
 | `vite.config.ts` | Vite with the React plugin; no other configuration |
 | `tsconfig.json` | Strict TypeScript, ES2022, bundler resolution, `noEmit` |

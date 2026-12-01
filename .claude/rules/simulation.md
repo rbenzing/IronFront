@@ -7,8 +7,10 @@ paths:
 
 - No import from `src/ui/`, React, the DOM or WebGL (ADR-0001). The one known
   exception is the test `modelScale.test.ts`.
-- Other `game/` modules import only **types** from `engine.ts`; `engine.ts`
-  imports values from them. Do not create runtime import cycles.
+- Modules that `engine.ts` imports take only **types** from it; `engine.ts`
+  imports values from them. Do not create runtime import cycles. Test-support
+  modules that the engine never imports (`benchScenario.ts`, `battleScript.ts`)
+  may import its values.
 - Terrain and weather are pure functions of position, layout and simulation
   time — never store them in a save (ADR-0003, ADR-0020).
 - Changing what `serialize()` writes means bumping the schema version and

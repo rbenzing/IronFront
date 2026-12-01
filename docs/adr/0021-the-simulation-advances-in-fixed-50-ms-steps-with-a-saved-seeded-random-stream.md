@@ -1,8 +1,8 @@
 # ADR-0021: The simulation advances in fixed 50 ms steps with a seeded random stream saved in the game state
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-01
-- **Build:** not implemented yet; proposed against 1.6.0 (save schema 11)
+- **Build:** implemented in the unreleased build after 1.6.0, with save schema 12; proposed against 1.6.0 (save schema 11)
 
 ## Context
 
@@ -93,8 +93,10 @@ layout active, have equal `serialize()` strings after every call.
    whole 50 ms banked. The arithmetic is a pure, tested function; the loop
    only holds the number.
 3. **Game speed scales the time banked, never the step.** Pause and menus
-   bank nothing. The remainder is dropped whenever the loop restarts (pause,
-   menu, speed change, new game) — under one step of wall time.
+   bank nothing. The remainder under one step is kept across pause, menus and
+   speed changes, and dropped only when a new or loaded game starts. It is kept
+   because dropping it made every moving unit jump backward on resume. The
+   presentation that shows the step is in [ADR-0022](0022-the-battlefield-is-drawn-from-interpolated-poses-of-one-presented-scene.md).
 4. **No catch-up beyond one frame.** The 50 ms clamp on elapsed wall time is
    the cap: at most ⌈gameSpeed⌉ steps per frame, two at the fastest setting.
    Time beyond the clamp is discarded, so a slow machine or a returning
@@ -139,14 +141,14 @@ the rule.
   here.
 - The tests exercise exactly the step the player gets. Before this, they ran
   at 50 ms and the game at about 16.7 ms.
-- **Units move 20 times a second.** With nothing interpolating between steps,
-  motion is visibly stepped on a 60 Hz display: a 145-unit-per-second aircraft
-  jumps 7.25 world units per step, a 40-unit-per-second tank 2. Anything the
-  renderer derives from actor state or `tick` steps with it. Camera, particles
-  and lighting stay per-frame
-  ([ADR-0012](0012-visual-effects-are-render-only-and-never-feed-the-simulation.md)).
-  Smooth motion needs presentation-side interpolation, which is a separate
-  piece of work and not part of this decision.
+- **Units move 20 times a second.** Without interpolation, motion is visibly
+  stepped on a 60 Hz display: a 145-unit-per-second aircraft jumps 7.25 world
+  units per step, a 40-unit-per-second tank 2. Anything the renderer derives from
+  actor state or `tick` steps with it. Camera, particles and lighting stay
+  per-frame ([ADR-0012](0012-visual-effects-are-render-only-and-never-feed-the-simulation.md)).
+  The stepped motion is mitigated by presentation-side interpolation, decided in
+  [ADR-0022](0022-the-battlefield-is-drawn-from-interpolated-poses-of-one-presented-scene.md).
+  Effects and weather time remain at the simulation rate.
 - An order takes effect immediately but shows up to 50 ms later.
 - At speeds 0.5 and 1.5 the number of steps per frame alternates; at 0.5 the
   game steps 10 times a second.
@@ -174,17 +176,13 @@ the rule.
 
 ## Notes
 
-- **2026-12-01 — delivered in two packages.** The *Build* line above predates
-  the first of them. WP-003a implements the engine side: decisions 5 to 8 and
-  the `SIM_STEP_MS` export of decision 1. The live loop and its accumulator
-  (decisions 1 to 4) and the UI-drawn campaign seed of decision 6 follow in
-  WP-003b, which ships them together with presentation-side interpolation, so
-  the stepped motion described under Consequences is the cost of this decision
-  on its own and is not intended to reach a build. Between the two packages
-  the live loop still passes a variable `dt` and every new campaign starts
-  from `DEFAULT_SEED`: the rule holds in the tests, not yet in the running
-  game, and the consequences about the player's step, simulation CPU and
-  display delay do not apply yet.
+- **2026-12-01 — delivered in two packages.** WP-003a implemented the engine
+  side: decisions 5 to 8 and the `SIM_STEP_MS` export of decision 1. WP-003b
+  implemented the live loop and its accumulator (decisions 1 to 4) and the
+  UI-drawn campaign seed of decision 6, together with the presentation in
+  [ADR-0022](0022-the-battlefield-is-drawn-from-interpolated-poses-of-one-presented-scene.md).
+  Decision 3 was amended before acceptance to the rule as built (see decision 3).
+  The record is Accepted and is not edited further.
 - **2026-12-01 — relation to ADR-0017.** Decision 7 narrows one clause of
   [ADR-0017](0017-explored-terrain-memory-for-fog-of-war.md), which has
   `revealExplored()` run after every `restore()`: it now runs after `restore()`

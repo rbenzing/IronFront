@@ -49,7 +49,8 @@ Find your question; the link is the one place that answers it.
 - [adr/0018](adr/0018-title-and-pause-menus-with-a-single-local-persistence-module.md) — title and pause menus with a single local persistence module.
 - [adr/0019](adr/0019-mission-guide-derived-from-game-state.md) — mission guide derived from game state.
 - [adr/0020](adr/0020-sandbox-mode-with-seeded-terrain-layouts.md) — sandbox mode with seeded terrain layouts.
-- [adr/0021](adr/0021-the-simulation-advances-in-fixed-50-ms-steps-with-a-saved-seeded-random-stream.md) — the simulation advances in fixed 50 ms steps with a seeded random stream saved in the game state (proposed).
+- [adr/0021](adr/0021-the-simulation-advances-in-fixed-50-ms-steps-with-a-saved-seeded-random-stream.md) — the simulation advances in fixed 50 ms steps with a seeded random stream saved in the game state.
+- [adr/0022](adr/0022-the-battlefield-is-drawn-from-interpolated-poses-of-one-presented-scene.md) — the battlefield is drawn from poses interpolated between simulation steps, from one presented scene shared by the renderer and picking.
 
 ### Game design — what the game asks of the player
 

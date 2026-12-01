@@ -16,6 +16,39 @@ the [roadmap](../roadmap.md).
 
 ---
 
+## Unreleased — fixed-step live loop, interpolated battlefield, long-battle harness, engine benchmark
+
+- **Fixed-step live loop:** the game advances only in whole 50 ms steps
+  (`SIM_STEP_MS`), banked from wall time at the game speed and never caught up
+  after a long frame. Pause, menus and speed changes keep the banked remainder;
+  a new or loaded game starts with none ([ADR-0021](../adr/0021-the-simulation-advances-in-fixed-50-ms-steps-with-a-saved-seeded-random-stream.md),
+  Accepted).
+- **Fresh campaign and sandbox seeds:** each new campaign and sandbox draws its
+  seed in the UI (`src/ui/newGame.ts`); a loaded game keeps its saved seed.
+- **Interpolated battlefield:** units and shots are drawn between their poses
+  before and after the latest step, from one presented scene that the renderer
+  and picking both read. Effects and weather time still advance per step
+  ([ADR-0022](../adr/0022-the-battlefield-is-drawn-from-interpolated-poses-of-one-presented-scene.md)).
+- **Target acquisition faster, same choices:** cheap tests run before line of
+  sight, and line of sight runs only for a candidate nearer than the best so far.
+  Chosen targets are unchanged. Timings are in the
+  [performance log](../../orchestration/performance.md).
+- **Long-battle harness:** `npm run test:long` plays scripted battles against the
+  built-in enemy planner, checking invariants throughout and save/restore identity.
+  It recorded three engine defects (D1–D3) and reproduced a fourth (save loses a
+  pending placement); all four are known issues in the [roadmap](../roadmap.md).
+- **Engine benchmark:** `npm run bench` times `GameEngine.step` alone in combat at
+  four army sizes. It is not part of `npm run check`.
+- **Validation:** `npm run check` exits 0: `eslint . --max-warnings 0` is clean;
+  `npm test` runs 241 Vitest tests in 34 files (about 10 s); `npm run test:long`
+  runs 66 tests in 1 file (about 74 s); strict `tsc -b` and `vite build` pass. In
+  a real browser on a 120 Hz display, drawn positions changed on every frame while
+  the engine moved on 32 of 180; pause froze and resume carried on without a
+  backward jump; a save wrote schema 12 and load restored the same seed, clock and
+  unit count; picks at the drawn positions of three moving units chose the right unit.
+
+---
+
 ## Unreleased — deterministic engine step (engine side)
 
 - **Seeded simulation:** `GameEngine` draws all of its randomness from one seeded
@@ -23,8 +56,8 @@ the [roadmap](../roadmap.md).
   defaults to a fixed 50 ms (`SIM_STEP_MS`). Two engines with the same seed and
   the same calls produce the same saved state, and a restored game continues as
   an uninterrupted one does ([ADR-0021](../adr/0021-the-simulation-advances-in-fixed-50-ms-steps-with-a-saved-seeded-random-stream.md),
-  still Proposed). The live game loop is unchanged; see the
-  [roadmap](../roadmap.md).
+  Accepted). In this part of the build the live game loop was unchanged; the
+  section above changes it.
 - **Lint:** under `src/game/`, `Math.random`, `Date`, `performance` and `crypto`
   are banned, including through `globalThis`, `window` or `self`.
 - **Save schema 11 → 12:** the save adds the random-stream state and no longer

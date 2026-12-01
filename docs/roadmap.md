@@ -28,7 +28,7 @@ outstanding work below is ordered toward; none of it describes the game today.
 | Cities and roads | Roads, walls and conduits as line infrastructure; no civilian structures | A road network the simulation routes on; city structures; rules for building them |
 | A modern 2020+ roster | 48 types, many modelled on named platforms; carrier and submarine roles incomplete | Roster audit by era; the missing roles |
 | Visual quality of a current 3D title | Procedural geometry ([ADR-0005](adr/0005-equipment-meshes-are-procedural-game-scale-geometry-from-public-dimensions.md)) in a hand-written WebGL 2 renderer ([ADR-0004](adr/0004-the-battlefield-renders-only-in-native-webgl2.md)) | The largest gap, and it depends on two undecided questions: the platform, and where the art comes from |
-| Release-grade stability | A prototype: the live loop is not yet reproducible, no long-battle or browser tests, no performance budgets, no CI | The engineering items below |
+| Release-grade stability | A prototype: the live loop runs a fixed-step, seeded simulation that is reproducible on one build and one JavaScript engine; a long-battle harness, an engine benchmark and performance budgets exist; the 200-unit step budget is not met; browser checks are ad hoc; no CI | The engineering items below |
 
 Multiplayer is not part of this target; the opponent is the computer.
 
@@ -39,12 +39,14 @@ The milestone order and the questions that need the owner's decision are kept in
 
 | Check | Result |
 |---|---|
-| `npm run check` (lint, tests, strict type check, bundle) | passes |
-| `npm test` (Vitest 3) | **187 tests in 31 files, all passing** |
+| `npm run check` (2026-12-01) | exits 0. Runs `npm run lint`, `npm test`, `npm run test:long`, the strict type check and the production bundle |
+| `npm test` (Vitest 3, fast suite) | **241 tests in 34 files, all passing**, about 10 s. Excludes the long battle |
+| `npm run test:long` (long-battle harness, `src/game/longBattle.test.ts`) | **66 tests in 1 file, all passing**, about 74 s. Its three engine defects are recorded as known issues D1–D3 |
+| `npm run bench` (engine step benchmark, not part of the gate) | runs, about 70 s. Measurements are in the [performance log](../orchestration/performance.md) |
 | Strict type check (`tsc -b`) | passes |
 | Production bundle (`vite build`) | builds |
 | Lint (`npm run lint`, ESLint 9 flat config) | passes, 0 problems. Enforces JS and TypeScript recommended rules, the two classic react-hooks rules, and the [ADR-0001](adr/0001-simulation-is-plain-typescript-independent-of-react-and-rendering.md) import boundary for `src/game/` (one exempt test file). The React Compiler purity rules are not adopted. |
-| Browser / GPU play-test | Playwright against the dev server, 2026-12-01: new campaign starts, WebGL 2 battlefield draws, Ctrl+S saves, wheel zoom and arrow-key pan work, no console errors. No long play-test. Earlier interface checks at 1280×1024 and 1920×1080 are in [UI verification](ui/README.md#verification). |
+| Browser / GPU play-test | Playwright against the dev server, 2026-12-01: new campaign starts, WebGL 2 battlefield draws, Ctrl+S saves, wheel zoom and arrow-key pan work, no console errors. No long play-test. Earlier interface checks at 1280×1024 and 1920×1080 are in [UI verification](ui/README.md#verification). On 2026-12-01 the fixed-step loop was checked in a real browser on a 120 Hz display: drawn positions changed on every frame while the engine moved on 32 of 180 of them, pause froze the picture and resume carried it on with no backward jump, and a save wrote schema 12 with load restoring the same seed, clock and unit count. |
 | CI, git remote, releases, licence | none |
 
 Most build notes in the changelog say the official test run and production build
@@ -57,6 +59,10 @@ plan.
 
 | Issue | Where |
 |---|---|
+| **The enemy never builds an army in the shipped campaign.** It starts with 1,600 credits. The planner spends 350 on a power station and 800 on a refinery, leaving 450; the next item is an 850-credit harvester it can never afford, and with no other income it built no units in two 10-minute battles of the long-battle harness (two seeds, campaign as shipped). Whether the starting funds or the build order should change is a design call. Reproduce: `npm run test:long`, where the defect is recorded with `it.fails`. | `engine.ts` enemy planner and build queue; starting credits |
+| **Units get stuck.** Ground units hold a move order yet stand still for 60 s or more. Harvesters jam against each other in the mud near the ore field around (430, 570), cargo full, and the player's income stalls: 600 credits earned in 10 minutes on seed 1 of the long-battle harness. Reproduce: `npm run test:long`, recorded with `it.fails`. | `engine.ts` movement, collision and replanning |
+| **Re-pathing performance cliff.** When units jam, blocked-unit re-pathing (dynamic A*, whose per-cell blocked test scans all actors) makes 1,000 steps cost about 37 s, against about 0.5 s without the jam, at roughly 29 actors on seed 7 of the long-battle harness. | `engine.ts` `findPath` and the blocked-cell test |
+| **A save taken while a structure is awaiting placement loses its credits. Reproduced.** `buy('power')` leaves 2,850 credits and a pending placement; after save and restore the placement is gone and the credits are not refunded. | `engine.ts` `serialize`, `restore`, placement |
 | **Pontoon bridges do nothing.** They can be built, but ground units still cannot enter water. Engineers are described as repairing bridges; that does not exist either. | `engine.ts` `cellBlocked`, catalog |
 | **Landing craft unload onto water.** There are no beaching rules; passengers appear beside the craft wherever it is. | `engine.ts` `unloadSelected` |
 | **Ships can never reach the shoreline.** Naval traction defines a shoreline value, but ships are hard-blocked north of `y = 710`, below the shore band. | `engine.ts`, `terrain.ts` |
@@ -65,7 +71,6 @@ plan.
 | **Engineers can capture the enemy HQ**, which wins the battle instantly. Intentional or not is undecided. | `engine.ts` `step` |
 | **Career fields never updated:** `deployments` is always 1, `assists` always 0. Discipline is awarded to blue units only. | `progression.ts`, `engine.ts` |
 | **Fog and explored-ground marking ignore line of sight**, so the screen can look clearer than detection near ridges. | `engine.ts`, `MeshWorld.ts` |
-| **The live game loop is not yet reproducible.** The engine is deterministic under a fixed 50 ms step and tested that way ([ADR-0021](adr/0021-the-simulation-advances-in-fixed-50-ms-steps-with-a-saved-seeded-random-stream.md)), but the live loop still passes the browser's variable frame time to `step()`, and new campaigns all start from the same default seed. Live sessions and replays therefore do not reproduce yet. | `App.tsx`, `engine.ts` `step` |
 | **Unused paths:** the harvester's weapon profile is never fired (catalog range 0), yet the unit card shows it through `weaponProfile`; `reverseRatio` is defined but units never reverse; `platformModelScale` is referenced only by `modelScale.test.ts`. | `combat.ts`, `UnitCard.tsx`, `physics.ts`, `PlatformModels.ts` |
 | **The enemy build queue can stall.** `advanceEnemyQueue` returns without removing the job when `enemySite` finds no free site. Found by reading the code; not reproduced. | `engine.ts` `advanceEnemyQueue` |
 | **One message slot.** The engine holds a single `message`, so a production notice can be overwritten by combat messages in the same step. | `engine.ts` `message` |
@@ -98,10 +103,14 @@ the build history, grouped by area. Not prioritised or scheduled.
 - A strategic AI economy and tactical planner (today: a fixed build-order
   planner that sends vehicles at the HQ).
 - A campaign mission framework.
-- Multiplayer synchronisation and replay support. The engine already steps
-  deterministically; the live loop needs the fixed step and a seed per campaign
-  before a session can be replayed (see the known issue above and
-  [ADR-0021](adr/0021-the-simulation-advances-in-fixed-50-ms-steps-with-a-saved-seeded-random-stream.md)).
+- Replay recording and multiplayer synchronisation. The engine is deterministic
+  under the fixed step, and the live loop runs it with a seed per campaign
+  ([ADR-0021](adr/0021-the-simulation-advances-in-fixed-50-ms-steps-with-a-saved-seeded-random-stream.md)).
+  No replay recorder exists: no command log is written, so no session can be
+  replayed from the game yet.
+- Simulation step cost. The 200-unit step budget is not met, and visibility and
+  pathfinding are the largest costs. The measurements and budgets are in the
+  [performance log](../orchestration/performance.md).
 - Persistent soil moisture; vegetation as physical obstacles.
 - Balancing.
 
@@ -119,7 +128,8 @@ the build history, grouped by area. Not prioritised or scheduled.
 
 ### Engineering
 
-- Broader automated gameplay coverage, especially long-running battles.
+- Gameplay balance and enemy behaviour over time. The long-battle harness checks
+  invariants and liveness; it does not judge balance.
 - A browser smoke test that at least creates the WebGL 2 context and draws a
   frame.
 - CI, a git remote and a chosen licence.

@@ -88,8 +88,10 @@ npm install
 npm run dev        # Vite dev server — open the URL it prints
 npm run lint       # ESLint
 npm test           # Vitest suite
+npm run test:long  # long-battle harness: scripted battles checked for invariants, slower than npm test
+npm run bench      # engine step benchmark: times GameEngine.step alone, not part of the checks
 npm run build      # strict type check, then production build
-npm run check      # lint, tests and build together
+npm run check      # the gate: lint, tests, the long battle and build
 ```
 
 ---
