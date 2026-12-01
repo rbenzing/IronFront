@@ -2,6 +2,8 @@ import {describe,it,expect,vi,afterEach} from 'vitest';
 import {GameEngine,SIM_STEP_MS,catalog} from './engine';
 import {DEFAULT_SEED,nextRandomState} from './random';
 import {IRON_VALLEY,setTerrain} from './terrain';
+import {buildScenario,replenish} from './benchScenario';
+import type {Scenario} from './benchScenario';
 
 afterEach(()=>{vi.restoreAllMocks();setTerrain(IRON_VALLEY);});
 
@@ -185,5 +187,32 @@ describe('deterministic engine (ADR-0021)',()=>{
    const save=doc(new GameEngine({seed:1}));save.rng=rng;
    const g=new GameEngine({seed:9});expect(g.restore(JSON.stringify(save))).toBe(true);expect(g.rng).toBe(expected);
   });
+ });
+
+ describe('golden: serialize() hashes of combat scenarios (pins target acquisition; captured before the WP-027 optimisation)',()=>{
+  /** FNV-1a, 32 bit, over UTF-16 code units: a fixed string maps to one literal. */
+  const hash=(text:string)=>{let h=0x811c9dc5;for(let i=0;i<text.length;i++)h=Math.imul(h^text.charCodeAt(i),0x01000193)>>>0;return h.toString(16).padStart(8,'0');};
+  const CHECKPOINTS=[75,150,225,300];
+  /** Runs the scenario with its between-step upkeep and returns the hash at each checkpoint. */
+  const run=(s:Scenario)=>{const out:string[]=[];for(let i=1;i<=CHECKPOINTS[CHECKPOINTS.length-1];i++){s.engine.step();replenish(s);if(CHECKPOINTS.includes(i))out.push(hash(s.engine.serialize()));}return out;};
+  /** Armies about 530 px apart, so most pairs start out of range; every third blue unit advances on the red block. */
+  const sparse=()=>{
+   const s=buildScenario(12);
+   for(const slot of s.slots){
+    const dx=slot.team==='blue'?-150:300;
+    slot.x+=dx;slot.actor.x+=dx;
+    if(slot.team==='blue'&&s.slots.indexOf(slot)%3===0){slot.actor.targetX=slot.x+420;slot.actor.targetY=slot.y;}
+   }
+   return s;
+  };
+  it.each([[300,350,250],[300,250,350]])('equal distances: the enemy earlier in actor order is the target (spawned at y=%i then y=%i)',(_,firstY,secondY)=>{
+   const g=arena(1);const shooter=g.spawn('rifle','blue',300,300);
+   g.spawn('rifle','red',300,firstY);g.spawn('rifle','red',300,secondY);
+   g.step();
+   // The turret turns to the chosen target: toward the first spawned, not the second.
+   expect(shooter.turretAngle).toBe(Math.atan2(firstY-300,0));
+  });
+  it('dense bench scenario, 12 per team',()=>{expect(run(buildScenario(12))).toEqual(['6d11c9e1','2b6e8a7a','83fc25ed','25dfcb24']);});
+  it('sparse scenario: armies far apart, some units approaching',()=>{expect(run(sparse())).toEqual(['01e05f9d','f8187045','be11b1a4','9934db98']);});
  });
 });
