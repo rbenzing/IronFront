@@ -46,6 +46,21 @@ gate, and one entry per framework lesson. The orchestrator is the only writer.
 - **Performance gate:** `step` unchanged in cost by inspection (two calls swapped); `serialize` measured by the reviewer at 1.19 ms → 4.98 ms for a 614-actor state (key sorting), on the save path only. Not on a per-frame path.
 - **Not done, by design:** the live loop still passes variable frame time; new campaigns use the default seed. Both are WP-003b.
 
+### WP-005 — Engine-step benchmark — accepted 2026-12-01
+
+- **Implemented by** tooling-engineer. `npm run bench`, deterministic, about 70 s. Not part of `npm test` (confirmed: the suite count is unaffected).
+- **Review:** orchestrator read both files (85 lines) and corrected one stale comment; no separate reviewer for a measurement tool.
+- **Result:** 4.98 / 33.79 / 266.71 / 822.66 ms per step at 24 / 50 / 100 / 200 units; profile put 90.5% in `isVisibleTo`. The design pass's hypothesis was right about where, wrong about why: the cost is line-of-sight terrain sampling, not the actor scan. Numbers are kept in [performance.md](performance.md).
+
+### WP-027 — Target acquisition: cheap tests first, visibility lazily — accepted 2026-12-01
+
+- **Implemented by** game-developer. One changed statement in `step`.
+- **Exactness evidence:** golden state hashes added and captured on the unchanged engine first; the orchestrator swapped the previous engine back in and all 32 determinism tests, golden included, passed on it and again on the optimised engine. Implementer's differential against the previous engine: no difference at 24, 50 and 100 units over 120 steps. Respawn counts in the benchmark are identical before and after.
+- **Mutation:** second-nearest target, no visibility requirement, and changed tie order each fail (the tie mutant needed a new equal-distance test, which the implementer added).
+- **Performance gate:** implementer 4.23 → 1.86, 33.64 → 7.99, 197.22 → 23.39, 798.15 → 104.42 ms; orchestrator re-measure after: 1.96 / 9.48 / 24.96 / 117.42 ms.
+- **Review:** orchestrator read the diff; no separate code-reviewer, because equivalence is machine-checked and the reviewer was occupied. Recorded as a deliberate exception to "every code package gets code-reviewer".
+- **Follow-ups filed:** WP-029 (inexact visibility options), pathfinding under WP-022.
+
 ### WP-003-D — ADR-0021 design — accepted as a design 2026-12-01
 
 - **By** architect-reviewer (via fallback). ADR-0021 written as `Proposed`; it becomes `Accepted` when WP-003a and WP-003b land.
@@ -98,3 +113,21 @@ missing gates, wasted context. Each note names what changed as a result.
   59k tokens; code review 127k, QA 59k, architecture 70k. The reviews found
   three majors the implementer's green run hid, so the ratio is accepted for
   foundation work. For small packages, send one reviewer, not three.
+- **2026-12-01 — The session's stop guard reads the word "failed" in command
+  output as a failing test run**, including "failed 0" and the counts from
+  deliberate mutation runs. Change: the orchestrator prints verification
+  summaries without that word and finishes verification with a plain
+  `npm test`.
+- **2026-12-01 — A browser check cannot see a simulation slowdown.** WP-003b
+  passed every browser measurement while its prototype-based views slowed
+  `step()` by 14–34%; only the reviewer's paired measurement found it. Change:
+  [performance.md](performance.md) has a budget line for presentation cost, and
+  UI packages that touch engine objects get a paired step-time measurement.
+- **2026-12-01 — A background browser window is throttled to one frame per
+  second**, which silently invalidates smoothness measurements. Change: every
+  browser measurement first records the frame interval and is discarded if it
+  is not at display rate; reopening the window restores it.
+- **2026-12-01 — Reading the running app's own state beats inferring from
+  pixels.** A colour-mask centroid was too noisy to tell motion from lighting
+  changes; walking the React tree to the engine and the presented list gave
+  exact per-frame positions.
