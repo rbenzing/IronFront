@@ -3,7 +3,7 @@ import type {Actor} from '../game/engine';
 const sizes=new WeakMap<MeshPart['faces'],number>();
 function size(part:MeshPart):number {
  const cached=sizes.get(part.faces);if(cached!==undefined)return cached;
- let min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
+ const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
  for(const f of part.faces)for(const v of [f.a,f.b,f.c])for(let i=0;i<3;i++){min[i]=Math.min(min[i],v[i]);max[i]=Math.max(max[i],v[i]);}
  const extent=Math.max(max[0]-min[0],max[1]-min[1],max[2]-min[2]);sizes.set(part.faces,extent);return extent;
 }

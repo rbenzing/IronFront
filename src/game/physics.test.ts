@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {armorAspectMultiplier,integrateMotion,mobilityFor} from './physics';
+import {integrateMotion,mobilityFor} from './physics';
 
 describe('physical movement and directional protection',()=>{
  it('uses distinct mobility envelopes for tracked, wheeled, aircraft and naval platforms',()=>{
@@ -13,11 +13,5 @@ describe('physical movement and directional protection',()=>{
   expect(next.velocity).toBeGreaterThan(0);
   expect(next.angle).toBeLessThan(Math.PI/2);
   expect(next.y).toBeGreaterThanOrEqual(100);
- });
- it('models stronger frontal protection on the Abrams than rear protection',()=>{
-  const front=armorAspectMultiplier('mainTank',200,100,100,100,0);
-  const rear=armorAspectMultiplier('mainTank',0,100,100,100,0);
-  expect(front).toBeLessThan(rear);
-  expect(armorAspectMultiplier('rifle',200,100,100,100,0)).toBe(1);
  });
 });

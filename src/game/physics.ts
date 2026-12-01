@@ -48,21 +48,3 @@ export function integrateMotion(state:MotionState,target:{x:number;y:number},max
   const travel=Math.min(distance,velocity*dt);
   return {x:state.x+Math.cos(angle)*travel,y:state.y+Math.sin(angle)*travel,angle,velocity:travel>=distance-0.5?0:velocity};
 }
-
-/** Damage multiplier for a hit arriving from the target's front/side/rear.
- * These are deliberately coarse game abstractions until per-surface armor data
- * and projectile impact angles are introduced. */
-export function armorAspectMultiplier(target:Kind,attackerX:number,attackerY:number,targetX:number,targetY:number,targetHeading:number):number {
-  const dx=attackerX-targetX,dy=attackerY-targetY;
-  const bearing=Math.atan2(dy,dx);
-  const relative=Math.abs(Math.atan2(Math.sin(bearing-targetHeading),Math.cos(bearing-targetHeading)));
-  const front=relative<=Math.PI/3,rear=relative>=Math.PI*2/3;
-  const group=target==='mainTank'?'mbt':target==='apc'||target==='amphibious'?'ifv':target==='artillery'||target==='siege'?'support':target==='scout'||target==='lightTank'||target==='flak'?'wheeled':target==='fighter'||target==='bomber'||target==='helicopter'||target==='gunship'||target==='transport'?'aircraft':['patrolBoat','destroyer','submarine','cruiser','carrier','landingCraft'].includes(target)?'naval':'soft';
-  if(group==='mbt')return front ? 0.58 : rear ? 1.32 : 0.92;
-  if(group==='ifv')return front ? 0.76 : rear ? 1.2 : 1;
-  if(group==='support')return front ? 0.82 : rear ? 1.25 : 1.05;
-  if(group==='wheeled')return front ? 0.84 : rear ? 1.18 : 1.02;
-  if(group==='naval')return front ? 0.88 : rear ? 1.16 : 1;
-  if(group==='aircraft')return 1;
-  return 1;
-}

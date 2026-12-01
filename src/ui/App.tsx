@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useRef,useState} from 'react';
 import World from './World';
 import Menu,{type MenuMode} from './Menu';
 import UnitCard from './UnitCard';
@@ -42,7 +42,7 @@ export default function App(){
  const newCampaign=()=>startGame(new GameEngine());
  const newSandbox=()=>startGame(new GameEngine({sandboxSeed:Math.floor(Math.random()*1e9)}));
  const loadSaved=()=>{const next=new GameEngine(),result=loadCampaign(next);if(result==='loaded')startGame(next);else setNotice(result==='missing'?'No saved campaign found.':'The saved campaign is corrupt or from an incompatible build.');};
- const save=()=>{if(engine.sandbox){engine.message='Sandbox sessions are not saved.';setNotice('Sandbox sessions are not saved.');refresh(v=>v+1);return;}const ok=saveCampaign(engine);engine.message=ok?'Campaign saved locally, including every unit career record.':'Save failed: browser storage is unavailable or full.';setNotice(ok?'Campaign saved.':'Save failed: browser storage is unavailable or full.');refresh(v=>v+1);};
+ const save=useCallback(()=>{if(engine.sandbox){engine.message='Sandbox sessions are not saved.';setNotice('Sandbox sessions are not saved.');refresh(v=>v+1);return;}const ok=saveCampaign(engine);engine.message=ok?'Campaign saved locally, including every unit career record.':'Save failed: browser storage is unavailable or full.';setNotice(ok?'Campaign saved.':'Save failed: browser storage is unavailable or full.');refresh(v=>v+1);},[engine]);
  const changeOptions=(o:Options)=>{setOptions(o);saveOptions(o);};
 
  // Simulation loop: fixed-size sub-steps so higher game speeds never feed the engine oversized time steps.
@@ -65,7 +65,7 @@ export default function App(){
    else if(e.key.toLowerCase()==='a'&&!e.ctrlKey&&!e.metaKey){engine.selectAll();}
   };
   window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);
- },[engine,screen,menu]);
+ },[engine,screen,menu,save]);
 
  const menuView=menu&&<Menu mode={menu} save={saveInfo()} canSave={!engine.sandbox} notice={notice} options={options} onNew={newCampaign} onSandbox={newSandbox} onLoad={loadSaved} onSave={save} onResume={()=>setMenu(null)} onQuit={()=>{setScreen('title');setMenu('title');setNotice(null);}} onOptions={changeOptions}/>;
  if(screen==='title')return <main className="shell titleshell">{menuView}</main>;
