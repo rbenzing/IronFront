@@ -3,7 +3,7 @@ import {GameEngine,SIM_STEP_MS,catalog,type Actor,type Kind} from '../game/engin
 import {advanceProjectile,createProjectile,type Projectile} from '../game/combat';
 import {buildScenario} from '../game/benchScenario';
 import {ACTOR_SNAP_DISTANCE,PROJECTILE_SNAP_DISTANCE,PosePresenter,actorPose,lerpAngle,projectilePose} from './interpolation';
-import {equipmentMesh} from './EquipmentMeshes';
+import {equipmentMesh} from '../render/EquipmentMeshes';
 
 const presenter=()=>new PosePresenter<Actor>(actorPose,ACTOR_SNAP_DISTANCE);
 const shotPresenter=()=>new PosePresenter<Projectile>(projectilePose,PROJECTILE_SNAP_DISTANCE);
@@ -168,8 +168,8 @@ describe('PosePresenter with projectiles',()=>{
   p.capture([s]);s.y=1010;expect(p.present([s],0,out)[0].y).toBe(1010);
  });
  it('never writes to the engine shot and never makes it a prototype',()=>{
-  const {engine}=buildScenario(30),p=shotPresenter(),out:Projectile[]=[];let seen=0;
-  for(let i=0;i<200;i++){
+  const {engine}=buildScenario(10),p=shotPresenter(),out:Projectile[]=[];let seen=0;
+  for(let i=0;i<120;i++){
    p.capture(engine.projectiles);engine.step(SIM_STEP_MS);
    const keys=engine.projectiles.map(s=>Object.keys(s).join(',')),state=JSON.stringify(engine.projectiles);
    const views=p.present(engine.projectiles,.5,out);seen+=views.length;

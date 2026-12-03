@@ -16,6 +16,92 @@ the [roadmap](../roadmap.md).
 
 ---
 
+## Unreleased — the renderer is split into a frame plan and a GL layer
+
+- **No visible change.** The battlefield draws the same picture as before. The
+  split is internal.
+- **The split:** what to draw is now decided by `planFrame` in
+  `src/render/plan.ts`, a pure function from the presented scene and camera to
+  the draw batches of every pass and their counts. `src/render/gl.ts` is the only
+  code that calls WebGL for the battlefield, and it only executes a plan. The
+  camera, meshes, level of detail, lighting, shadow, suspension and environment
+  modules moved from `src/ui/` to `src/render/`, unchanged except for import
+  paths. `src/ui/MeshWorld.ts` is now the shell's side: it creates the context,
+  sizes the canvas, advances the particles and makes one call to each part.
+- **Why it matters:** frame budgets are tests now. The plan counts draw calls,
+  triangles and instances, and a limit of 600 draw calls and 1,500,000 triangles
+  per frame, over every pass, fails `npm test` in Node. Before, nothing counted
+  them and a regression showed up only in a browser. The GL layer is tested
+  against a recording stand-in for the context that snapshots the state behind
+  every draw call.
+- **Internal changes:** instance data is one reused buffer, uploaded once a
+  frame; dynamic vertices are one stream, uploaded once (about nine uploads
+  before); uniform locations are looked up once; empty draws are no longer
+  issued. The terrain is built when a renderer opens, so a new renderer always
+  draws the map that is active then.
+- **Found, not fixed:** a full roster in view (48 kinds for both teams, selected)
+  plans 1,541 draw calls, over the 600 budget. Roster-sized and city scenes need
+  batching by primitive and material.
+- **Validation:**
+  - Pixel comparison in a browser, with the old and new renderer on one page:
+    0 differing pixels of 1,575,000 across 22 comparisons. The comparisons were six
+    checkpoints of a 200-frame battle with shots, particles, rain and selection
+    markers, and four cameras on each of four map states (campaign map, sandbox
+    seed 5, sandbox seed 9, and the campaign map again, with a new renderer opened
+    each time). No WebGL errors were raised.
+  - Frame time for a 41-unit battle frame, drawn with `gl.finish()`: about 12.6 ms
+    before and 4.8 ms after on a quiet machine. On a busy machine the same frames
+    took 19–23 ms before and 8–10 ms after.
+  - Opening scene (seed 1, default camera, zoom 1): 14 actors, 106 parts, 102
+    instanced draws per pass; over the shadow and colour passes, 207 draw calls and
+    21,906 triangles. Planning 200 actors takes a mean of 1.17 ms per plan
+    (`npm run bench`).
+  - `npm run lint` clean; 325 Vitest tests in 42 files in the fast suite; 66 tests
+    in the long battle; strict type check and production build pass.
+  - Independent review ran 68 mutants of the new code, and 52 survived. After the
+    remediation, all 60 named mutants and four further mutants each fail a test.
+
+## Unreleased — units no longer freeze against each other
+
+- **Movement:** units with a move order no longer stand still against each
+  other. Two vehicles touching with less than a unit of gap used to refuse every
+  move and every pivot, so they held their orders indefinitely. Harvesters
+  jammed near ore fields and the player's income stalled. Units now back away
+  from the contact, and most of them get through.
+- **Harvesters** keep delivering and mining instead of stalling in those jams.
+- **A unit that cannot get through says so:** when a blue unit other than a
+  harvester drops its order, the message reads "<unit> could not reach its
+  destination."
+- **The rule, in short:** a refused step adds to the unit's blocked time. After
+  one window (1.2 s, plus up to 0.48 s by unit) each refused step also backs the
+  unit off at half speed, and each further window re-plans its route around
+  other units. After four windows the order is dropped. Free travel pays the
+  blocked time back. The design rule is in
+  [terrain, weather and mobility](../game-design/terrain-weather-mobility.md#collisions).
+- **Not fixed:** units can still circle a waypoint for ever, and a full harvester
+  can fail to deliver because of floating-point residue. Both are in the
+  [roadmap](../roadmap.md).
+- **Validation:** `npm run check` passes: lint clean; 272 Vitest tests in 38
+  files, including 15 new tests in `src/game/movement.test.ts`; the long
+  battle's 66 tests, one of which is an expected failure (the seed-5 stuck
+  invariant, a harvester circling a waypoint); strict build. Measured by
+  independent QA on real engines, old → new:
+  - 12 tanks in a tight block ordered 400 units over open ground: 8 arrive → 12.
+  - Through a gap one vehicle wide (36 units): 3 arrive → 12.
+  - 8 infantry and 4 tanks crossing: 2 arrive → 10 arrive, and 2 stop short.
+  - 20 tanks through a wall gap 18–26 wide: 2 arrive and 18 never arrive → 14
+    arrive, and 6 drop their order 45–456 units short, each with the message.
+  - Path searches in the harvester jam: 314 → 15.
+  - Credits the player earned in 10 simulated minutes of the long battle: seed 1
+    600 → 5,400; seed 5 600 → 4,800; seed 3 with the enemy funded (5,000 steps)
+    2,000 → 2,600. Orders dropped by the give-up: 3, 2 and 1. The enemy now ends
+    these battles with 0 or 1 units.
+  - Mean milliseconds per step at 24 / 50 / 100 / 200 mobile units, taken in
+    alternating runs with the previous commit on a busy machine: previous 1.92 /
+    13.60 / 29.62 / 159.01 and 2.34 / 10.07 / 39.88 / 133.56; with the change
+    2.70 / 9.44 / 25.10 / 146.20 and 1.96 / 13.83 / 30.35 / 158.88. No difference
+    beyond run-to-run spread.
+
 ## Unreleased — the projection is one matrix
 
 - **Renderer:** the battlefield's oblique orthographic projection is now one

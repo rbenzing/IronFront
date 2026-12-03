@@ -1,4 +1,4 @@
-import {MAX_ZOOM,clampCamera,defaultCamera,minZoomFor,panCamera,projectPoint,screenToGround,surfaceHeight,zoomCamera,type View} from './Camera';
+import {MAX_ZOOM,clampCamera,defaultCamera,minZoomFor,panCamera,projectPoint,screenToGround,surfaceHeight,zoomCamera,type View} from '../render/Camera';
 import {useCallback,useEffect,useRef,useState,type PointerEvent} from 'react';
 import {lineSegments,type Actor,type OreField} from '../game/engine';
 import {type Projectile,type ImpactEffect} from '../game/combat';

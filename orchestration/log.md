@@ -116,6 +116,34 @@ gate, and one entry per framework lesson. The orchestrator is the only writer.
 - **Gate:** `npm run check` exit 0 on an isolated copy of the last commit plus this package only: lint clean, 257 tests in 37 files, long battle 66, strict build. The shared tree held two other packages under review, so it could not give a clean run.
 - **Left as is:** the overlay `screen()` helper allocates one small object per vertex per frame (it is replaced with the perspective camera, WP-047); the shader upload has no automated test — the browser comparison is its only evidence until WP-012.
 
+### WP-057 — GNU General Public License version 3 — accepted 2026-12-01
+
+- **By** the orchestrator, on the owner's instruction ("setup a GNU v3 license"). Implemented directly: three small file changes.
+- `LICENSE` is the text published at gnu.org/licenses/gpl-3.0.txt, downloaded, not retyped: 35,149 bytes, 674 lines, SHA-256 `3972dc97…fb36986`. `package.json` carries `"license": "GPL-3.0-only"`; the README states the licence.
+- **Choices to confirm with the owner (backlog D3):** "version 3 only" rather than "or any later version" (the narrower grant can be widened later by the copyright holder; the wider one cannot be withdrawn); the copyright line names "the IRONFRONT authors".
+- **Compatibility checked by reading `package.json`:** runtime dependencies are React and React DOM (MIT); development tools are MIT or Apache-2.0. The asset policy (CC0 and CC-BY only, ADR-0024) is unaffected.
+
+### WP-033 — Units with a move order do not stand still for a minute — accepted 2026-12-01
+
+- **By** game-developer; one remediation (R1). Root cause: two vehicles touching with under one unit of gap refuse every translate and every pivot, and re-planning cannot help. Rule: blocked time is net; after one window a refused step also backs off at half speed; each window re-plans; at four windows the order is dropped, with a message for the player's non-harvester units.
+- **Code review (code-reviewer): fail, closed by R1.** 36 mutants, 9 green; majors: back-off from structures untested, arrival reset untested, and the waypoint orbit (pre-existing, 393 of 704 lone mainTank starts 4–14 units from a waypoint never finish) — split out as WP-035. Collision early-exit proven exact on 65,529 poses; dynamic path searches in the harvester jam 314 → 15.
+- **QA (qa-expert): pass-with-notes.** Group moves, old → new: 12 tanks over open ground 8 → 12 arrive; through a 36-wide gap 3 → 12; 20 tanks through an 18–26 wide gap 2 arrive and 18 jam for ever → 14 arrive and 6 drop the order (major: silently — R1 added the message). The enemy's fall to 0–1 units is the player's army working, traced step by step. No pass-through. The implementer's rewritten `stuck` invariant was unnecessary (the old check flags nothing on the new engine); replaced with QA's stronger one: no improvement of the best distance to the target for 1,200 steps.
+- **Known defect recorded:** the stronger invariant catches a harvester circling a waypoint on seed 5; asserted with `it.fails` (`KNOWN_DEFECTS`) until WP-035.
+- **Orchestrator checks:** three further mutants on R1 (message for red too; `clearOrder` keeps blocked time; give-up at 40 windows) all red. `enemyEconomy.test.ts` now holds the idle player's HQ at full health (red's freed tank otherwise wins at about step 7,500).
+- **Gate:** isolated copy of commit f641a93 plus this package (the licence commit that followed changes no code): lint exit 0; fast suite 272 tests in 38 files; long battle 66 (one expected failure); build exit 0. Long-battle credits earned: seed 1 600 → 5,400; seed 5 600 → 4,800; seed 3 funded 2,000 → 2,600. Benchmarks alternated with the previous commit, no difference beyond spread (`performance.md`).
+- **Two older tests made cheap in the same commit:** `interpolation.test.ts` and `presentation.test.ts` each ran a 60-unit battle for 200–300 steps (about 3.3 s) and timed out at 5 s under load; now 10 units per team for 120 steps (0.12 s and 0.17 s), same assertions.
+- **Docs:** documentation-engineer (mobility design page, overview, testing, roadmap known issues, changelog).
+
+### WP-046 — Pure frame plan, thin GL executor, draw and triangle counters — accepted 2026-12-01
+
+- **By** game-developer; one remediation (R1). `src/render/plan.ts` (pure `planFrame`, `FrameStats`), `src/render/gl.ts` (the only `gl` caller), `src/render/frameBudgets.ts` (600 draw calls, 1,500,000 triangles); `src/ui/MeshWorld.ts` reduced to about 30 lines; Camera, Suspension, EquipmentMeshes, MeshLOD, Environment, Lighting and Shadow moved from `src/ui/` to `src/render/` with their tests.
+- **Code review (code-reviewer): fail, closed by R1.** Blocker: terrain memoised for the life of the page, so a second game on another map drew the first map's ground (59,742 of 114,696 floats differed) — invisible to a single-map pixel comparison and to every test. 52 of 68 mutants survived: the executor test checked counts only, the plan test checked instances only, `MeshWorld.draw` had no test. R1: terrain built per renderer and passed in the scene; a recording WebGL stand-in (`glRecorder.ts`) that snapshots the state behind every draw; the old renderer restated as an oracle (`legacyFrame.ts`) compared float for float over 14 rich scenes; a `MeshWorld` test on a stub canvas. Implementer's run: 60 of 60 named mutants red.
+- **Orchestrator checks:** four further mutants (terrain cached across renderers; shadow polygon offset zero; pitch divisor 0; premultiplied blend) all red. Browser, old and new renderer in one page: 0 differing pixels of 1,575,000 in 22 comparisons (six checkpoints of a 200-frame battle with shots, particles, rain, selection; four cameras on each of campaign map → sandbox 5 → sandbox 9 → campaign map, a new renderer each time); the new picture changes with the map (624,016 and 480,087 pixels) and returns to identical; no GL errors; 3,000 sampled picks equal. Draw with `gl.finish()`: 12.3–13.0 ms → 4.6–5.1 ms (quiet), 18.9–22.9 → 8.3–10.0 ms (busy, after R1's per-frame buffer orphaning).
+- **Gate:** `npm run check` exit 0 on an isolated copy of commit 32b3640 plus this package: lint clean; 325 tests in 42 files (7.6 s); long battle 66; strict build.
+- **Finding carried forward:** the full roster in view plans 1,541 draw calls against the 600 budget — batching by material (WP-049, WP-050) must land before roster or city scenes are tested against it.
+- **ADR-0023** becomes Accepted. `.claude/rules/presentation.md` rewritten for the two folders.
+- **Docs:** documentation-engineer.
+
 ## Framework notes
 
 Lessons about the orchestration itself: bad assignments, contract defects,
@@ -200,3 +228,9 @@ missing gates, wasted context. Each note names what changed as a result.
 - **Watch the cost of a new test.** An agent's tie test took 11.9 s and would have doubled the fast suite; contracts for test-heavy work now say the fast suite's budget (about 10 s in total) and ask for per-test durations.
 - **"Bit-identical to before" can be unreachable.** Refactoring arithmetic changes rounding. State the tolerance and the tie rule in the contract instead of "no change".
 - **Security review by fuzzing pays for itself on a parser.** WP-048's reviewer found a 23 s freeze, eight non-`GlbError` crashes and 32 surviving mutants that 102 passing tests had not.
+
+- **In the browser, import the module URL the app uses.** The dev server serves app modules as `/@fs/C:/GIT/IronFront/src/...` (drive-letter case differs from its root), so `import('/src/game/terrain.ts')` in a harness is a second instance of the module: a `setTerrain` on it changes nothing the renderer reads. Read the import path out of a served module (`fetch('/src/render/plan.ts')`) and import that. A first second-map comparison reported 1.3 million differing pixels for this reason alone.
+- **Restart the dev server after files move.** Its module graph kept a stale export list and the page failed to load until restarted.
+- **A pixel comparison needs more than one of everything that is cached.** One map hid the stale-terrain blocker. Compare across state changes the app can make without a reload: a new game, another map, a restored save.
+- **Ask a reviewer for the mutants, then demand each by name.** Listing the 52 survivors in the remediation contract got all of them killed in one round; "add more tests" would not have.
+- **One report per agent run.** An agent that hands back while its own background work is still running cannot deliver a second report; ask again after its completion notification.

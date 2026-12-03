@@ -1,8 +1,8 @@
 # ADR-0023: The renderer is a hand-written 3D engine: a pure frame plan executed by a thin WebGL 2 layer
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-01
-- **Build:** not built yet. The decision takes effect with the first engine step that ships.
+- **Build:** built in two steps. First, the one view-projection matrix (`src/render/math.ts`). Second, the frame plan (`src/render/plan.ts`) with its GL layer (`src/render/gl.ts`) and the draw-call and triangle budgets (`src/render/frameBudgets.ts`), which are tested in Node.
 
 ## Context
 

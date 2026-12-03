@@ -31,8 +31,11 @@ describe('enemy income loop',()=>{
   const MAX_STEPS=12000;
   let lowAfterPurchases=Infinity,rose=false,combatAt=-1,prev=g.enemyCredits;
   const startingTanks=redOf(g,'lightTank').length;
+  // The idle player builds no defence, so red's starting tank would raze the headquarters before red's own economy has paid for
+  // anything (about step 7500 on this seed). The headquarters is held at full health so the income loop can be observed to the end.
+  const hq=g.actors.find(a=>a.team==='blue'&&a.kind==='command')!,hqHp=hq.hp;
   for(let i=1;i<=MAX_STEPS&&g.running;i++){
-   g.step();
+   hq.hp=hqHp;g.step();
    const earning=redOf(g,'refinery').length>0&&redOf(g,'harvester').length>0;
    if(earning){
     if(g.enemyCredits>prev)rose=true;

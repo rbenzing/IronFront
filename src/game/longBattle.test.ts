@@ -1,5 +1,5 @@
 import {describe,it,expect,afterEach} from 'vitest';
-import {GameEngine,SIM_STEP_MS,STARTING_CREDITS,catalog} from './engine';
+import {GameEngine,SIM_STEP_MS,STARTING_CREDITS,BLOCKED_GIVE_UP_WINDOWS,catalog} from './engine';
 import type {Actor} from './engine';
 import {IRON_VALLEY,setTerrain,terrainAt,terrainSpeedFactor} from './terrain';
 import {newScriptState,scriptTurn} from './battleScript';
@@ -21,8 +21,10 @@ const STEPS=12000;
  */
 const CONFIGS:Config[]=[{seed:1,fundedEnemy:false,steps:STEPS},{seed:5,fundedEnemy:false,steps:STEPS},{seed:3,fundedEnemy:true,steps:5000}];
 const FUNDING_EVERY=1200,FUNDING_FLOOR=1200;
-/** A unit with a standing move order that has not moved for this many steps (60 s) is stuck. */
+/** A unit whose standing move order gets it no closer to its target for this many steps (60 s) is stuck. */
 const STUCK_WINDOW=1200;
+/** A run's best distance to its target must improve by this much within the window. */
+const STUCK_PROGRESS=2;
 /** Full invariant sweep every this many steps; the hp check runs every step because it is cheap. */
 const SWEEP_EVERY=25;
 /**
@@ -41,7 +43,7 @@ interface Config{seed:number;fundedEnemy:boolean;steps:number}
 interface Violation{step:number;detail:string}
 interface Summary{
  seed:number;fundedEnemy:boolean;steps:number;simMinutes:number;outcome:string;blueUnits:number;redUnits:number;blueStructures:number;redStructures:number;
- creditsEarned:number;startCredits:number;finalCredits:number;kills:number;blueUnitsBuilt:number;redUnitsBuilt:number;redStructuresBuilt:number;shots:number;peakActors:number;
+ creditsEarned:number;startCredits:number;finalCredits:number;kills:number;blueUnitsBuilt:number;redUnitsBuilt:number;redStructuresBuilt:number;shots:number;ordersDropped:number;peakActors:number;
 }
 interface RunResult{summary:Summary;earlyHash:string;violations:Map<string,Violation>;hash:string}
 
@@ -100,17 +102,27 @@ function sweep(g:GameEngine,record:(name:string,detail:string)=>void){
  if(g.projectiles.length>PROJECTILE_CEILING)record('actor-ceiling',`${g.projectiles.length} projectiles`);
 }
 
-/** Ground and naval units with a move order must make progress; compare against the position one window ago. */
-function checkStuck(g:GameEngine,last:Map<number,{x:number;y:number;tx:number;ty:number}>,record:(name:string,detail:string)=>void){
- const next=new Map<number,{x:number;y:number;tx:number;ty:number}>();
+/** A unit's current run of holding one move order, and the closest it has been to that order's target. */
+interface OrderRun{tx:number;ty:number;best:number;bestStep:number}
+
+/**
+ * Ground and naval units with a move order must make progress. Per continuous run of one order (it restarts when the order
+ * changes or ends), sampled every SWEEP_EVERY steps, the unit's BEST (smallest) distance to the order's target must improve
+ * by at least STUCK_PROGRESS units within every STUCK_WINDOW steps. That catches a unit that never moved, one that moved once
+ * and froze, and one that orbits a waypoint, and it cannot be fooled by a unit that merely returns to the same spot.
+ */
+function checkStuck(g:GameEngine,step:number,runs:Map<number,OrderRun>,record:(name:string,detail:string)=>void){
+ const live=new Set<number>();
  for(const a of g.actors){
+  live.add(a.id);
   const d=catalog[a.kind].domain;
-  if((d!=='infantry'&&d!=='vehicle'&&d!=='naval')||a.embarkedIn!==undefined||a.targetX===undefined||a.targetY===undefined)continue;
-  const prev=last.get(a.id);
-  if(prev&&prev.tx===a.targetX&&prev.ty===a.targetY&&Math.hypot(a.x-prev.x,a.y-prev.y)<2)record('stuck',`${describeActor(a)} has not moved for ${STUCK_WINDOW} steps toward (${a.targetX},${a.targetY}); blockedMs=${a.blockedMs??0}`);
-  next.set(a.id,{x:a.x,y:a.y,tx:a.targetX,ty:a.targetY});
+  if((d!=='infantry'&&d!=='vehicle'&&d!=='naval')||a.embarkedIn!==undefined||a.targetX===undefined||a.targetY===undefined){runs.delete(a.id);continue;}
+  const dist=Math.hypot(a.x-a.targetX,a.y-a.targetY),run=runs.get(a.id);
+  if(!run||run.tx!==a.targetX||run.ty!==a.targetY){runs.set(a.id,{tx:a.targetX,ty:a.targetY,best:dist,bestStep:step});continue;}
+  if(dist<=run.best-STUCK_PROGRESS){run.best=dist;run.bestStep=step;continue;}
+  if(step-run.bestStep>=STUCK_WINDOW)record('stuck',`${describeActor(a)} has come no closer than ${run.best.toFixed(1)} to (${a.targetX},${a.targetY}) for ${step-run.bestStep} steps; now ${dist.toFixed(1)} away; blockedMs=${a.blockedMs??0}`);
  }
- last.clear();for(const [k,v] of next)last.set(k,v);
+ for(const id of runs.keys())if(!live.has(id))runs.delete(id);
 }
 
 function roundTrip(g:GameEngine,seed:number,record:(name:string,detail:string)=>void){
@@ -141,7 +153,8 @@ async function runBattle({seed,fundedEnemy,steps}:Config,maxSteps=steps):Promise
  let kills=0,blueBuilt=0,redBuilt=0,redStructs=0,earned=0,peak=g.actors.length,outcome='no winner after the step budget';
  for(const a of g.actors)known.set(a.id,a);
  let prevCredits=g.credits;
- const lastSeen=new Map<number,{x:number;y:number;tx:number;ty:number}>();
+ const orderRuns=new Map<number,OrderRun>();
+ const lastBlocked=new Map<number,number>();let ordersDropped=0;
  let earlyHash='';
  while(step<maxSteps&&g.running){
   if(fundedEnemy&&step%FUNDING_EVERY===0&&g.enemyCredits<FUNDING_FLOOR)g.enemyCredits=FUNDING_FLOOR;
@@ -154,6 +167,9 @@ async function runBattle({seed,fundedEnemy,steps}:Config,maxSteps=steps):Promise
   const alive=new Set<number>();
   for(const a of g.actors){
    alive.add(a.id);
+   // Information only: an order dropped by the engine's give-up is a unit that had been blocked for the whole give-up time and now has no order.
+   if(a.targetX===undefined&&(lastBlocked.get(a.id)??0)>=BLOCKED_GIVE_UP_WINDOWS*1200-SIM_STEP_MS)ordersDropped++;
+   if(a.targetX!==undefined)lastBlocked.set(a.id,a.blockedMs??0);else lastBlocked.delete(a.id);
    if(a.hp<=0)record('hp-dead-removed',`${describeActor(a)} survived the step`);
    if(!known.has(a.id)){
     known.set(a.id,a);
@@ -168,7 +184,7 @@ async function runBattle({seed,fundedEnemy,steps}:Config,maxSteps=steps):Promise
   if(g.actors.length>peak)peak=g.actors.length;
   if(step===DETERMINISM_STEPS)earlyHash=fnv1a(g.serialize());
   if(step%SWEEP_EVERY===0)sweep(g,record);
-  if(step%STUCK_WINDOW===0)checkStuck(g,lastSeen,record);
+  if(step%SWEEP_EVERY===0)checkStuck(g,step,orderRuns,record);
   if(SAVE_POINTS.includes(step))roundTrip(g,seed,record);
  }
  sweep(g,record);
@@ -181,7 +197,7 @@ async function runBattle({seed,fundedEnemy,steps}:Config,maxSteps=steps):Promise
   seed,fundedEnemy,steps:step,simMinutes:step*SIM_STEP_MS/60000,outcome,
   blueUnits:count('blue',isMobile),redUnits:count('red',isMobile),blueStructures:count('blue',isStructure),redStructures:count('red',isStructure),
   creditsEarned:earned,startCredits:STARTING_CREDITS,finalCredits:g.credits,kills,blueUnitsBuilt:blueBuilt,redUnitsBuilt:redBuilt,redStructuresBuilt:redStructs,
-  shots:g.projectileId-1,peakActors:peak,
+  shots:g.projectileId-1,ordersDropped,peakActors:peak,
  };
  return {summary,violations,earlyHash,hash:fnv1a(finalSave)};
 }
@@ -196,8 +212,6 @@ const holds=async(c:Config,name:string)=>{
  if(v)expect.fail(`${name} violated at step ${v.step}: ${v.detail}`);
 };
 
-/** Invariants an engine defect currently breaks, asserted with it.fails so the suite stays green. */
-const KNOWN_DEFECTS=new Set(['stuck']);
 const INVARIANTS:[name:string,label:string][]=[
  ['no-exception','step() never throws'],
  ['finite','every numeric field of every actor and projectile is finite'],
@@ -212,10 +226,16 @@ const INVARIANTS:[name:string,label:string][]=[
  ['ammo','ammunition within [0, max]'],
  ['fuel','fuel within [0, 100]'],
  ['actor-ceiling',`actor count <= ${ACTOR_CEILING}, projectiles <= ${PROJECTILE_CEILING}`],
- ['stuck','no ground unit with a move order stands still for 60 s'],
+ ['stuck','no ground unit with a move order goes 60 s without getting closer to its target'],
  ['round-trip','serialize -> restore -> serialize is the identity mid-battle'],
 ];
 
+/**
+ * Known defects, asserted as expected failures so the gate stays green and turns red the moment one is fixed (then delete the entry).
+ * Seed 5, stuck: a harvester circles a waypoint that lies inside its turning circle and never arrives (roadmap known issues: units
+ * circle a waypoint). It is never refused a step, so the blocked-unit rule cannot see it.
+ */
+const KNOWN_DEFECTS=new Set<string>(['5:stuck']);
 /** One battle is about 30 s of wall time. */
 const TIMEOUT_MS=120_000;
 describe.each(CONFIGS)('long battle, seed $seed (funded enemy: $fundedEnemy, $steps steps)',{timeout:TIMEOUT_MS},(config)=>{
@@ -227,9 +247,7 @@ describe.each(CONFIGS)('long battle, seed $seed (funded enemy: $fundedEnemy, $st
   expect(r.steps===config.steps||r.outcome.includes('won')).toBe(true);
  });
  for(const [name,label] of INVARIANTS){
-  // ENGINE DEFECT D2 is recorded with it.fails: it fails loudly the day the defect is fixed.
-  const run=KNOWN_DEFECTS.has(name)?it.fails:it;
-  run(`invariant: ${label}`,async()=>{await holds(config,name);});
+  (KNOWN_DEFECTS.has(`${keyOf(config)}:${name}`)?it.fails:it)(`invariant: ${label}`,async()=>{await holds(config,name);});
  }
  it(`invariant: the same seed run twice gives the same save hash at step ${DETERMINISM_STEPS}`,async()=>{
   const first=await battle(config),second=await runBattle(config,DETERMINISM_STEPS);

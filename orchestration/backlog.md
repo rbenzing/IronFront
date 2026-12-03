@@ -62,6 +62,7 @@ accepted first.
 | WP-027 | Step cost stops growing steeply with actor count: visibility for target acquisition is computed once per step, not per attacker–target pair; measured with WP-005 | game-developer | ENGINE | WP-005 | accepted |
 | WP-029 | Visibility at scale: a per-step visibility snapshot per team, or a precomputed height field for `lineOfSight` — both change results slightly, so designed and reviewed as a behaviour change. Target: the 200-unit budgets in [performance.md](performance.md) | game-developer (design: architect-reviewer) | ENGINE | WP-004 | blocked |
 | WP-004 | Headless long-battle harness and invariants test (AI vs AI, many minutes of simulated time) | tooling-engineer | — (new files) | WP-003a, WP-027 | accepted |
+| WP-057 | Licence the project under the GNU General Public License version 3 (owner's instruction 2026-12-01): `LICENSE` with the published text, `license` in `package.json`, README section | orchestrator | PKG, DOCS | — | accepted |
 | WP-012 | Browser smoke test: WebGL 2 context is created and a frame draws | tooling-engineer | PKG | WP-001 | ready |
 | WP-017 | Upgrade Vitest to clear the three `npm audit` advisories (vitest 3 → current major; dev-only) | build-engineer | PKG | WP-001 | ready |
 | WP-016 | Adopt the React Compiler purity rules: no ref access during render in `App.tsx` and `World.tsx` (45 findings), verified in a browser | game-developer | APP | WP-003b | blocked |
@@ -72,10 +73,10 @@ accepted first.
 | ID | Title | Agent | Locks | Deps | State |
 |---|---|---|---|---|---|
 | WP-032 | The enemy's economy no longer deadlocks: same starting credits as the player (one shared constant), and the planner cannot stall on an unaffordable item with no income. Found by WP-004: red built 0 units in two 10-minute battles | game-developer | ENGINE | WP-004 | accepted |
-| WP-033 | Units with a move order do not stand still for a minute: harvesters jam against each other near ore fields and the economy stalls (seed 1, step 2400, harvester #7). Recorded as expected-failing in the long battle | game-developer | ENGINE | WP-032 | in-progress |
-| WP-035 | Units do not circle a waypoint forever: a vehicle whose turning circle is wider than the arrival tolerance orbits its next waypoint and never finishes the order (393 of 704 lone mainTank starts 4–14 units from the waypoint, 20 of 704 harvesters; identical before WP-033). Repro: mainTank at (752,350), angle 0, ordered to (700,350). One existing determinism test depends on an orbiting tank and will need its scenario changed | game-developer | ENGINE | WP-033 | blocked |
-| WP-036 | A harvester with a full load delivers it: cargo 99.99999999998 fails `cargo>=100` and the harvester returns to the ore field to mine nothing. Found by WP-033, confirmed by QA | game-developer | ENGINE | WP-033 | blocked |
-| WP-034 | Re-pathing does not fall off a cliff when units jam: dynamic A* scans all actors per cell; 1,000 steps go from 0.5 s to 37 s at about 29 actors (seed 7). Add a jam scenario to the benchmark | game-developer | ENGINE | WP-033 | blocked |
+| WP-033 | Units with a move order do not stand still for a minute: harvesters jam against each other near ore fields and the economy stalls (seed 1, step 2400, harvester #7). Recorded as expected-failing in the long battle | game-developer | ENGINE | WP-032 | accepted |
+| WP-035 | Units do not circle a waypoint forever: a vehicle whose turning circle is wider than the arrival tolerance orbits its next waypoint and never finishes the order (393 of 704 lone mainTank starts 4–14 units from the waypoint, 20 of 704 harvesters; identical before WP-033). Repro: mainTank at (752,350), angle 0, ordered to (700,350). One existing determinism test depends on an orbiting tank and will need its scenario changed | game-developer | ENGINE | WP-033 | in-progress |
+| WP-036 | A harvester with a full load delivers it: cargo 99.99999999998 fails `cargo>=100` and the harvester returns to the ore field to mine nothing. Found by WP-033, confirmed by QA | game-developer | ENGINE | WP-033 | in-progress, delivered with WP-035 (same lock, same implementer) |
+| WP-034 | Re-pathing does not fall off a cliff when units jam: dynamic A* scans all actors per cell; 1,000 steps go from 0.5 s to 37 s at about 29 actors (seed 7). Add a jam scenario to the benchmark | game-developer | ENGINE | WP-033 | ready |
 | WP-006 | Career record is truthful: `deployments`, `assists`, discipline for both teams | game-developer | ENGINE | WP-003a | blocked |
 | WP-007 | Production queue per domain, so a ship does not block infantry | game-developer | ENGINE, APP | WP-003a | blocked |
 | WP-009 | Fog and explored-ground marking respect line of sight | game-developer | ENGINE, RENDER | WP-003a | blocked |
@@ -132,8 +133,9 @@ it importing `src/ui/` or React. After WP-046, packages on disjoint
 | ID | Title | Agent | Locks | Deps | State |
 |---|---|---|---|---|---|
 | WP-045 | [E1] The projection is one matrix shared by the shader, `projectPoint` and picking; no visible change | game-developer | RENDER, `Camera.ts`, `MeshPicking.ts` | — | accepted |
-| WP-046 | [E2] Pure frame plan, GL executor, draw and triangle counters with budget tests; no visible change | game-developer | RENDER | WP-045 | in-progress |
-| WP-047 | [E3] Perspective orbit camera with ray-based selection, placement and picking (architecture gate; camera ADR) | game-developer | RENDER, `Camera.ts`, `World.tsx`, `MeshPicking.ts`, `MeshLOD.ts` | WP-046 | blocked |
+| WP-046 | [E2] Pure frame plan, GL executor, draw and triangle counters with budget tests; no visible change | game-developer | RENDER | WP-045 | accepted |
+| WP-047 | [E3] Perspective orbit camera with ray-based selection, placement and picking (architecture gate; camera ADR) | game-developer | RENDER, `Camera.ts`, `World.tsx`, `MeshPicking.ts`, `MeshLOD.ts` | WP-046 | in-progress |
+| WP-058 | Migrate the renderer from WebGL 2 to WebGPU (owner's instruction, 2026-12-03). Design first: what moves (the GL layer, the shaders from GLSL to WGSL, the recording test double), browser and test-runner support, whether any fallback is kept, and the order against the remaining engine packages. Then implementation packages decomposed from the design. Supersedes ADR-0004 and the "no WebGPU backend" line of ADR-0023 | architect-reviewer (design), game-developer | RENDER | WP-047 | ready (design) |
 | WP-048 | [E5] Asset pipeline: hand-written GLB parser, asset manifest with licence and budget checks in the gate, `npm run assets` building a first Blender-scripted model | tooling-engineer | PKG, new `src/render/glb*`, `assets/`, `tools/` | WP-042 | in-progress |
 | WP-049 | [E6] Loaded models drawn and picked: node hierarchy, matrix instances, ray picking; one tank, procedural fallback elsewhere | game-developer | RENDER, `MeshPicking.ts` | WP-047, WP-048 | blocked |
 | WP-050 | [E7] Textured materials, tone mapping, water | game-developer | RENDER | WP-023, WP-049 | blocked |
@@ -142,6 +144,12 @@ it importing `src/ui/` or React. After WP-046, packages on disjoint
 | WP-053 | [E11] Props per chunk: vegetation, city buildings | game-developer | RENDER | WP-049, WP-043 | blocked |
 | WP-054 | [E12] Skinned infantry | game-developer | RENDER | WP-049 | blocked |
 | WP-055 | [E13] Roster conversion by domain; delete the procedural kinds it replaces | game-developer | `assets/`, `EquipmentMeshes.ts` | WP-050 | blocked |
+
+**Order after the camera:** WP-058 (WebGPU) goes before the packages that add
+shader and GPU code — chunked terrain (WP-023), loaded models (WP-049),
+materials (WP-050), cascaded shadows (WP-051) — so they are written once, for
+the backend the game will ship on. Only `src/render/gl.ts`, the two shaders
+and the recording context are backend-specific today.
 
 WP-023 is the design's E4 (chunked terrain on a height source, after WP-047)
 and WP-014 its E9 (fog texture).
@@ -153,6 +161,7 @@ and WP-014 its E9 (fog texture).
 | P1 | "Move to hand written 3d engine." | The game stays in the browser on native WebGL 2 with no rendering library ([ADR-0004](../docs/adr/0004-the-battlefield-renders-only-in-native-webgl2.md) stands); the renderer grows into a full 3D engine written in this repository. No Unity, Unreal or three.js |
 | P2 | "Find free models or model off images/existing models using agents." | Loaded models replace procedural-only meshes (supersedes ADR-0005). Every asset has a licence that permits use and redistribution, recorded with source, author and licence; nothing is taken from another game. Reference images and existing models guide agent modelling; they are not copied |
 | P3 | Cities are not player-built: "they would be generated into the landscape so that can be explored and destroyed." | Cities are neutral map features with no civilian economy. Units move through the streets, fog reveals them, buildings are destructible. Entering or garrisoning buildings is not assumed |
+| P4 | "Another task can be to migrate to WebGPU for more 3d rendered Z position camera." (2026-12-03) | The renderer moves from WebGL 2 to WebGPU as a scheduled task (WP-058), after the perspective camera lands. Read as a migration, not a second backend: one renderer, still hand-written, no rendering library. The 3D camera with height and tilt does not depend on it — WP-047 builds that on WebGL 2 now. Open until the design answers it: whether players on browsers without WebGPU get a fallback or a clear "not supported" message |
 
 ## Needs a human decision
 
@@ -162,7 +171,7 @@ Not scheduled until answered.
 |---|---|---|
 | D1 | Is an engineer capturing the enemy HQ meant to win instantly? | Roadmap records it as undecided |
 | D2 | Carrier air operations and submarine stealth: build them, or correct the flavour text? | Scope call; assumed "build" under the GA roster target unless told otherwise |
-| D3 | Which licence? Set up CI? (A remote exists: `origin` on GitHub; the working branch is pushed there on the owner's instruction of 2026-12-01.) Merge the working branch to `main`, by pull request or directly? | Needs the owner's choice and permissions |
+| D3 | Set up CI? (Licence: answered — GPL version 3, WP-057. Remote: `origin` on GitHub, working branch pushed on the owner's instruction of 2026-12-01; the owner merges to `main` by pull request.) The licence is recorded as `GPL-3.0-only`; say if "or any later version" was meant. The copyright line names "the IRONFRONT authors"; say if it should name a person or organisation | Needs the owner's choice and permissions |
 | D4 | Faction asymmetry and a campaign mission framework: in GA or after? | Scope call. Multiplayer is out of the GA target as stated |
 | D6 | Generated cities: can units enter or garrison buildings? May the computer opponent order attacks on buildings? Do cities have value beyond cover and sight lines (capture, supply, score)? | The WP-043 design assumes no, yes by explicit order only, and no. Each "yes" adds saved state and rules |
 | D7 | Art: realistic 2020+ military models were not found under safe free licences (WP-042), so the roster must be built. Are AI-generated models acceptable, and is a GPU or hosted account available for them? Is a stylised look acceptable where realistic models cannot be had? (Blender: installed by the owner 2026-12-01, version 5.3.0, headless export verified — see the brief.) | Accounts and the visual bar are the owner's. Until answered: CC0 and CC-BY sources, and models built by Blender scripts or written as glTF |

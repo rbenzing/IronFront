@@ -30,6 +30,32 @@ budget table grows when WP-024 defines the target map and army sizes.
 | 2026-12-01 | same, second run | 6.09 | 39.29 | 216.48 | 889.57 | tooling-engineer, WP-005 |
 | 2026-12-01 | WP-027 | 1.86 | 7.99 | 23.39 | 104.42 | game-developer, WP-027 |
 | 2026-12-01 | WP-027 | 1.96 | 9.48 | 24.96 | 117.42 | orchestrator re-measure |
+| 2026-12-01 | WP-045 (before WP-033), busy machine | 1.92 | 13.60 | 29.62 | 159.01 | orchestrator, alternated with the next row |
+| 2026-12-01 | WP-033, busy machine | 2.70 | 9.44 | 25.10 | 146.20 | orchestrator |
+| 2026-12-01 | WP-045 (before WP-033), busy machine | 2.34 | 10.07 | 39.88 | 133.56 | orchestrator, second pair |
+| 2026-12-01 | WP-033, busy machine | 1.96 | 13.83 | 30.35 | 158.88 | orchestrator |
+
+The four busy-machine rows were taken while other agents ran tests, so they
+read higher than the quiet rows above and are comparable only within each
+pair. WP-033 shows no difference beyond that spread. It also cut dynamic path
+searches in a harvester jam from 314 to 15 (code review, 4,000 steps).
+
+## Rendering measurements
+
+Browser, old and new renderer in one page, `draw` followed by `gl.finish()`,
+five alternating rounds of 100 draws on the development machine.
+
+| Date | Change | Scene | Before | After |
+|---|---|---|---|---|
+| 2026-12-01 | WP-045 projection as one matrix | opening scene, 14 actors | 3.12–3.69 ms | 3.15–3.58 ms |
+| 2026-12-01 | WP-046 frame plan and GL layer | 41-actor battle with shots, particles and rain, quiet machine | 12.3–13.0 ms | 4.6–5.1 ms |
+| 2026-12-01 | WP-046 after remediation (buffers orphaned every frame) | same, busy machine | 18.9–22.9 ms | 8.3–10.0 ms |
+
+`planFrame` alone at 200 actors: mean 1.17 ms per plan (`npm run bench`,
+`src/render/plan.bench.ts`, implementer's run). Opening scene, pinned by a
+test: 207 draw calls and 21,906 triangles over the shadow and colour passes,
+against the frame budget of 600 and 1,500,000. The full roster in view plans
+1,541 draw calls: over budget until batching by material lands.
 
 ## Where the time goes
 

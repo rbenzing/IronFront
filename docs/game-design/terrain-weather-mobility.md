@@ -116,9 +116,23 @@ and may not move into overlap with another moving surface unit. Units already
 overlapping are allowed to separate. Structures and walls block by radius
 (Command HQ 48, wall 22, other structures 34). Aircraft never collide.
 
-A unit blocked for about 1.2 seconds (staggered by unit) replans its route
-treating other moving units as obstacles. This is local avoidance, not a traffic
-solver.
+A unit whose move is refused accrues blocked time, which is paid back by free
+travel. The numbers are in the code ([engine.ts](../../src/game/engine.ts)):
+
+- After one window (1.2 seconds, plus up to 0.48 seconds by unit id, so units
+  do not act in step), each refused step also backs the unit off. It creeps at
+  half speed straight away from whatever the step would have hit, units and
+  structures alike, if that creep is itself clear.
+- Each further window re-plans the route, treating other moving units as
+  obstacles. This is local avoidance, not a traffic solver.
+- After four windows the move order is dropped. A blue unit other than a
+  harvester reports that it could not reach its destination.
+- Below one window, a free step clears blocked time. Past one window, only a
+  step covering at least half the unit's reference speed pays back blocked time.
+  Reaching the destination, or any change to the order, clears it.
+
+Some vehicles still circle a waypoint and never finish; see the
+[roadmap](../roadmap.md).
 
 ## Group orders and formations
 
@@ -133,9 +147,9 @@ A right-click order to several units:
    cell. A unit with no reachable slot stops instead of taking a bad path.
 
 While moving, a formation travels at the pace of its slowest mobile member;
-immobilised members do not hold the group back. When any member is blocked, the
-others slow to 65% to let it catch up. Formation members do not break off to
-chase targets. Formation membership is saved.
+immobilised members do not hold the group back. While a member's blocked time is
+above 300 ms, the other members slow to 65% to let it catch up. Formation members
+do not break off to chase targets. Formation membership is saved.
 
 ## Pathfinding
 

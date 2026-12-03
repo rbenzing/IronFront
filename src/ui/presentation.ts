@@ -2,7 +2,7 @@ import {SIM_STEP_MS,type Actor,type GameEngine,type OreField} from '../game/engi
 import type {ImpactEffect,Projectile} from '../game/combat';
 import {meshRenderer} from './MeshWorld';
 import {pickMesh} from './MeshPicking';
-import type {Camera} from './Camera';
+import type {Camera} from '../render/Camera';
 import {ACTOR_SNAP_DISTANCE,PROJECTILE_SNAP_DISTANCE,PosePresenter,actorPose,projectilePose} from './interpolation';
 import {pace} from './simPacing';
 
