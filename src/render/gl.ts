@@ -110,7 +110,13 @@ export function createGlRenderer(gl:WebGL2RenderingContext,terrain:Float32Array)
    gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1f(opacityLoc,1);
 
    // Screen-space overlays over everything: their vertices are pixels, so they use the pixel matrix, not the camera's.
-   if(plan.overlay.count>0){gl.uniformMatrix4fv(viewProjLoc,false,plan.overlayProj);gl.uniform1i(unlitLoc,1);gl.disable(gl.DEPTH_TEST);drawRange(plan.overlay);gl.enable(gl.DEPTH_TEST);}
+   if(plan.overlay.count>0||plan.lineCount>0){
+    gl.uniformMatrix4fv(viewProjLoc,false,plan.overlayProj);gl.uniform1i(unlitLoc,1);gl.disable(gl.DEPTH_TEST);
+    // Move-order lines fade, so each is blended at its own opacity. They go first, so a fading line never covers a health or cargo bar.
+    if(plan.lineCount>0){gl.enable(gl.BLEND);for(let k=0;k<plan.lineCount;k++)drawRange(plan.lines[k]);gl.disable(gl.BLEND);gl.uniform1f(opacityLoc,1);}
+    if(plan.overlay.count>0)drawRange(plan.overlay);
+    gl.enable(gl.DEPTH_TEST);
+   }
   },
   dispose(){
    gl.deleteFramebuffer(shadowFramebuffer);gl.deleteTexture(shadowTexture);gl.deleteTexture(shadowDummy);

@@ -202,6 +202,15 @@ gate, and one entry per framework lesson. The orchestrator is the only writer.
 - **Cost:** 3 code reviews, 4 remediation rounds; the long suite grows by about 17 s (connectivity sweep and the 2^20 / 2^26 boundary tests).
 - **Docs:** orchestrator (module map, testing, roadmap, changelog).
 
+### WP-064 — Move-order lines fade out and groups show one line — accepted 2026-12-03
+
+- **By** game-developer; one remediation (R1). Owner's request: the line showing where units are going fades over 3 s, and a group ordered together shows one line. Render-only `src/ui/moveOrders.ts` (`MoveOrders`: groups from the player's orders, members leave on death, arrival or a new order, linear 3 s fade, re-shown when a moving member is newly selected); `issueMove` in presentation.ts is the one order path (App's right-click and TO RIDGE); the line ends at the centroid of the members' assigned targets (the clamped formation centre); `plan.ts` plans at most 32 lines, `gl.ts` draws them blended under the bars. The per-unit path band is gone.
+- **Code review: fail** — nothing tested the line reaching the screen (MeshWorld not passing lines, the order never recorded, a zero-width band: all green); the line ended at the raw click although the engine clamps goals; lines covered the bars; 15 named gaps. The orchestrator's browser "re-select shows no line" was a dev-server hot-reload artefact (framework note). **R1** closed all of it with an end-to-end test (real engine → `issueMove` → presented scene → renderer → recording GL: a blended band with area) and a cap of 32 lines instead of batching.
+- **Orchestrator checks:** browser on a dev server of the isolated copy (new rule): one line at the order, none at 3.5 s, shown again on re-selecting a moving tank; console clean. Three own mutants red: fade 6 s (5), placement guard never set (1), order recorded without the engine's targets (9).
+- **Gate:** `npm run check` exit 0 on an isolated copy of HEAD (ab38112) plus this package: lint clean; 1,122 tests in 57 files; long suite 95; strict build.
+- **Cost:** 1 code review, 1 remediation, 1 browser round lost to the hot-reload artefact.
+- **Docs:** orchestrator (UI interaction model, module map, testing, changelog, roadmap counts).
+
 ## Framework notes
 
 Lessons about the orchestration itself: bad assignments, contract defects,

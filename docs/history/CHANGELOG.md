@@ -16,6 +16,12 @@ the [roadmap](../roadmap.md).
 
 ---
 
+## Unreleased — move-order lines fade and groups show one line
+
+- **The line showing where units are going fades out over 3 seconds** instead of staying on screen and hiding the units under it (owner's request). A group ordered together shows **one** line, from the middle of the group to where it is going, not one per unit. Selecting a unit of a group that is still moving shows its line again for 3 seconds. The line is drawn under health bars. The details of each unit's path around obstacles are no longer drawn.
+- **Review:** one code review found that nothing tested the line actually reaching the screen; the remediation added an end-to-end test from the player's order to a visible blended band. Checked in a browser on an isolated copy: one line at the order, gone at 3.5 s, shown again on re-selecting a moving tank.
+- **Validation:** `npm run check` exits 0 on an isolated copy of the committed source plus this change: lint clean, 1,122 tests in 57 files, the long suite 95 tests in 5 files, strict build.
+
 ## Unreleased — a city generator (not yet in the game)
 
 - **No visible change.** `src/game/city.ts` generates cities from a seed and the terrain: buildings on lots in four classes by distance from the centre, streets on the 32-unit path lattice wide enough for the widest ground unit, an occupancy grid for O(1) `buildingAt`, and links that join every city it can reach into one street network — across rivers and moats, never through water, mud, keepOut, a lot or the map's edge margin. It is the first of the generated-cities packages; the engine, saves and renderer use it in later ones.

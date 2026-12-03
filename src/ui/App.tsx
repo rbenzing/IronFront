@@ -5,7 +5,7 @@ import UnitCard from './UnitCard';
 import {GameEngine,catalog,lineKinds,type Kind,type Domain} from '../game/engine';
 import {setTerrain} from '../game/terrain';
 import {guideBaseline,guideSteps,type GuideProgress} from './guide';
-import {advanceFrame,presentationOf} from './presentation';
+import {advanceFrame,issueMove,presentationOf} from './presentation';
 import {newCampaignEngine,newSandboxEngine} from './newGame';
 import {loadCampaign,loadOptions,saveCampaign,saveInfo,saveOptions,type Options} from './storage';
 
@@ -39,6 +39,7 @@ export default function App(){
  const halted=paused||menu!==null;
  /** Render-side poses and the banked fraction of a step; one per engine, so a new or loaded game never inherits poses (ADR-0022). */
  const presentation=useMemo(()=>presentationOf(engine),[engine]);
+ const move=(x:number,y:number)=>issueMove(engine,presentation,x,y);
 
  /** Swap in a new or loaded campaign: fresh camera (World remount), guide and HUD state. */
  const startGame=(next:GameEngine)=>{setTerrain(next.terrain);setEngine(next);setGameId(v=>v+1);setBaseline(guideBaseline(next));progress.current={selected:false,commanded:false};setPaused(false);setHoverKind(null);setScreen('game');setMenu(null);setNotice(null);};
@@ -105,7 +106,7 @@ export default function App(){
       panSpeed={options.panSpeed} zoomSpeed={options.zoomSpeed} smoothZoom={options.smoothZoom} active={menu===null}
       placement={placing?{spacing:lineKinds[placing],cost:catalog[placing].cost,check:(x,y)=>engine.placementError(placing,x,y)}:null}
       onSelect={(x,y,add,id)=>{if(id!==undefined)engine.selectById(id,add);else engine.selectAt(x,y,add);refresh(v=>v+1);}}
-      onCommand={(x,y)=>{if(engine.actors.some(a=>a.selected&&a.team==='blue'&&catalog[a.kind].speed>0))progress.current.commanded=true;engine.command(x,y);}}
+      onCommand={(x,y)=>{if(engine.actors.some(a=>a.selected&&a.team==='blue'&&catalog[a.kind].speed>0))progress.current.commanded=true;move(x,y);}}
       onAreaSelect={(contains,add)=>engine.selectInArea(contains,add)} onPlace={(x,y)=>engine.place(x,y)} onPlaceLine={(x0,y0,x1,y1)=>engine.placeLine(x0,y0,x1,y1)} onCancelPlacement={()=>engine.cancelPlacement()}/>
      <div className="maptag">N ↑</div>
      <div className="hint">{placing?(engine.sandbox?'LMB PLACE (REPEATS)':'LMB PLACE')+(lineKinds[placing]?' · DRAG TO LAY LINE':'')+(engine.sandbox?' · RMB / ESC STOP':' · RMB / ESC CANCEL'):'DRAG SELECT · SHIFT ADD · RMB MOVE · WHEEL ZOOM · MMB/ARROWS PAN · ESC MENU'}</div>
@@ -154,7 +155,7 @@ export default function App(){
     </div>
     <div className="orders"><div className="paneltitle">TACTICAL ORDERS</div>
      <button title="Select all combat forces" onClick={()=>engine.selectAll()}>SELECT ALL <kbd>A</kbd></button>
-     <button title="Move selected forces to the central ridge" onClick={()=>engine.command(610,440)}>TO RIDGE</button>
+     <button title="Move selected forces to the central ridge" onClick={()=>move(610,440)}>TO RIDGE</button>
      <button title="Embark selected infantry into adjacent transports" onClick={()=>{engine.loadSelected();refresh(v=>v+1);}}>EMBARK</button>
      <button title="Disembark troops from selected transports" onClick={()=>{engine.unloadSelected();refresh(v=>v+1);}}>DISEMBARK</button>
      <button title={engine.sandbox?'Sandbox sessions are not saved':'Quick-save the campaign'} disabled={engine.sandbox} onClick={save}>SAVE <kbd>CTRL+S</kbd></button>

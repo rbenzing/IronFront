@@ -112,9 +112,7 @@ export function legacyFrame(input:LegacyInput):LegacyFrame{
  const rain=data;
  data=[];const rect=(x:number,y:number,w:number,h:number,col:C)=>quad([x,y,0],[x+w,y,0],[x+w,y+h,0],[x,y+h,0],col);
  for(const a of actors){if(a.embarkedIn||a.hp<=0)continue;const domain=catalog[a.kind].domain;const q=ref.pixel(a.x,a.y,ground(a.x,a.y)+(domain==='aircraft'?36:domain==='structure'?32:12));if(!q)continue;if(q.x<-W/2-30||q.x>W/2+30||q.y<-H/2-30||q.y>H/2+30)continue;if(a.selected||a.hp<a.maxHp){const fraction=Math.max(0,Math.min(1,a.hp/a.maxHp));rect(q.x-16,q.y-9,32,5,[.07,.08,.08]);rect(q.x-15,q.y-8,30*fraction,3,fraction>.5?[.25,.8,.35]:[.9,.35,.2]);}if(a.selected&&(a.cargoIds.length||a.cargo)){const cap=a.kind==='apc'?1:a.kind==='transport'?4:a.kind==='landingCraft'?50:100;rect(q.x-16,q.y-3,32,4,[.07,.08,.08]);rect(q.x-15,q.y-2,30*Math.min(1,(a.kind==='harvester'?a.cargo:a.cargoIds.length)/cap),2,[.85,.7,.2]);}
-  if(a.selected&&a.team==='blue'){const stops=[ref.pixel(a.x,a.y,ground(a.x,a.y)),...(a.path??(a.targetX!==undefined&&a.targetY!==undefined?[{x:a.targetX,y:a.targetY}]:[])).map(w=>ref.pixel(w.x,w.y,ground(w.x,w.y)))];
-   // A segment is drawn only between two consecutive stops that are both in front of the camera.
-   for(let k=1;k<stops.length;k++){const p=stops[k-1],n=stops[k];if(!p||!n)continue;const dx=n.x-p.x,dy=n.y-p.y,len=Math.hypot(dx,dy);if(len>0){const nx=-dy/len,ny=dx/len;quad([p.x+nx,p.y+ny,0],[n.x+nx,n.y+ny,0],[n.x-nx,n.y-ny,0],[p.x-nx,p.y-ny,0],[.65,.8,.35]);}}}}
+}
  const overlay=data;
  return {
   casters,scene,particles,rain,overlay,

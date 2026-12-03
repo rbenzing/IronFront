@@ -44,6 +44,12 @@ interface BatchRecord {faces:readonly Face[];first:number;count:number;index:num
 export type ParticleKind='smoke'|'fire'|'flash'|'dust'|'debris';
 /** The fields of a live particle the plan reads (structurally satisfied by the UI's `Particle`). */
 export interface PlanParticle {kind:ParticleKind;x:number;y:number;z:number;age:number;life:number;size:number}
+/** One move-order line to draw: a band from a world point to a world point at an opacity (0, 1]. The caller decides what lines exist
+ * and how they fade; the plan only draws them. */
+export interface MoveLine {fromX:number;fromY:number;toX:number;toY:number;opacity:number}
+/** The most move-order lines drawn in a frame: each is its own draw call (its own opacity), so this bounds the cost at 32 of the
+ * frame's 600 calls however many groups are showing (SELECT ALL after many single-unit orders). Later lines are not drawn. */
+export const MAX_MOVE_LINES=32;
 export interface PlanScene {
  actors:readonly Actor[];
  time:number;
@@ -53,6 +59,8 @@ export interface PlanScene {
  ore:readonly OreField[];
  explored?:(x:number,y:number)=>boolean;
  particles:readonly PlanParticle[];
+ /** The player's move-order lines (one per group ordered together). Optional: none when absent. */
+ moveLines?:readonly MoveLine[];
  /** The static ground vertices of the active map, as uploaded by the GL layer: the terrain counters read this array. */
  terrain:Float32Array;
 }
@@ -116,6 +124,9 @@ export class FramePlan {
  readonly particleRanges:VertexRange[]=PARTICLE_KINDS.map(()=>({first:0,count:0,opacity:0}));
  readonly rain:VertexRange={first:0,count:0,opacity:RAIN_OPACITY};
  readonly overlay:VertexRange={first:0,count:0,opacity:1};
+ /** One range per move-order line, drawn after the overlay with blending at the line's own opacity: the first `lineCount` are valid. The pool only grows. */
+ readonly lines:VertexRange[]=[];
+ lineCount=0;
  terrainTriangles=0;
  readonly passes:PassStats[]=PASS_NAMES.map(name=>({name,drawCalls:0,triangles:0,instances:0}));
  /** Totals over every pass the GL layer executes. */
@@ -137,7 +148,7 @@ export class FramePlan {
  /** @internal */ begin():void {
   this.frame++;this.batchCount=0;this.instanceCount=0;this.vertexFloats=0;this.casterVertices=0;this.sceneVertices=0;
   for(const range of this.particleRanges)range.count=0;
-  this.rain.count=0;this.overlay.count=0;
+  this.rain.count=0;this.overlay.count=0;this.lineCount=0;
  }
  /** @internal */ batchFor(faces:readonly Face[]):BatchRecord {
   let batch=this.byFaces.get(faces);
@@ -281,11 +292,10 @@ export function planFrame(scene:PlanScene,camera:ProjectionCamera,view:Projectio
  }
  out.rain.count=out.vertexCount-out.rain.first;
 
- // Screen-aligned tactical overlays: health, cargo and path markers.
+ // Screen-aligned tactical overlays: health and cargo bars.
  out.overlay.first=out.vertexCount;
  for(const a of actors){
   if(a.embarkedIn||a.hp<=0)continue;
-  const ground=surfaceHeight(a.x,a.y);
   const q=projectToScreen(m,view,a.x,a.y,anchorHeight(a),out.anchor);
   if(!q)continue;
   if(q.x<-W/2-30||q.x>W/2+30||q.y<-H/2-30||q.y>H/2+30)continue;
@@ -298,19 +308,22 @@ export function planFrame(scene:PlanScene,camera:ProjectionCamera,view:Projectio
    const cap=a.kind==='apc'?1:a.kind==='transport'?4:a.kind==='landingCraft'?50:100;
    out.bar(q.x-16,q.y-3,32,4,.07,.08,.08);out.bar(q.x-15,q.y-2,30*Math.min(1,(a.kind==='harvester'?a.cargo:a.cargoIds.length)/cap),2,.85,.7,.2);
   }
-  if(a.selected&&a.team==='blue'){
-   // The path as a one-pixel-wide band between projected waypoints; a point behind the camera breaks the line.
-   const next=out.next;let px=0,py=0,have=projectToScreen(m,view,a.x,a.y,ground,next)!==null;
-   if(have){px=next.x;py=next.y;}
-   for(const waypoint of a.path??(a.targetX!==undefined&&a.targetY!==undefined?[{x:a.targetX,y:a.targetY}]:[])){
-    if(!projectToScreen(m,view,waypoint.x,waypoint.y,surfaceHeight(waypoint.x,waypoint.y),next)){have=false;continue;}
-    const dx=next.x-px,dy=next.y-py,len=Math.hypot(dx,dy);
-    if(have&&len>0){const ux=-dy/len,uy=dx/len;out.colour(.65,.8,.35);out.screenQuad(px+ux,py+uy,next.x+ux,next.y+uy,next.x-ux,next.y-uy,px-ux,py-uy);}
-    px=next.x;py=next.y;have=true;
-   }
-  }
  }
  out.overlay.count=out.vertexCount-out.overlay.first;
+
+ // Move-order lines: one band per line from its start to its destination; an end behind the camera draws nothing. Each line is
+ // its own range because each fades on its own.
+ const lines=scene.moveLines;
+ if(lines)for(let i=0;i<lines.length&&out.lineCount<MAX_MOVE_LINES;i++){
+  const l=lines[i],from=out.anchor,to=out.next;
+  if(!projectToScreen(m,view,l.fromX,l.fromY,surfaceHeight(l.fromX,l.fromY),from)||!projectToScreen(m,view,l.toX,l.toY,surfaceHeight(l.toX,l.toY),to))continue;
+  const dx=to.x-from.x,dy=to.y-from.y,len=Math.hypot(dx,dy);if(!(len>0))continue;
+  const ux=-dy/len,uy=dx/len;
+  if(out.lineCount===out.lines.length)out.lines.push({first:0,count:0,opacity:1});
+  const range=out.lines[out.lineCount++];range.first=out.vertexCount;range.opacity=l.opacity;
+  out.colour(.65,.8,.35);out.screenQuad(from.x+ux,from.y+uy,to.x+ux,to.y+uy,to.x-ux,to.y-uy,from.x-ux,from.y-uy);
+  range.count=out.vertexCount-range.first;
+ }
 
  count(out,scene.terrain);
  return out;
@@ -330,7 +343,8 @@ function count(plan:FramePlan,terrain:Float32Array):void {
  for(const r of plan.particleRanges)if(r.count>0){particleDraws++;particleVertices+=r.count;}
  set(2,particleDraws,particleVertices/3,0);
  set(3,plan.rain.count>0?1:0,plan.rain.count/3,0);
- set(4,plan.overlay.count>0?1:0,plan.overlay.count/3,0);
+ let lineVertices=0;for(let i=0;i<plan.lineCount;i++)lineVertices+=plan.lines[i].count;
+ set(4,(plan.overlay.count>0?1:0)+plan.lineCount,(plan.overlay.count+lineVertices)/3,0);
  const s=plan.stats;s.drawCalls=0;s.triangles=0;s.instances=0;
  for(const p of plan.passes){s.drawCalls+=p.drawCalls;s.triangles+=p.triangles;s.instances+=p.instances;}
 }

@@ -2,7 +2,7 @@ import {describe,it,expect} from 'vitest';
 import {createGlRenderer} from './gl';
 import {FramePlan,INSTANCE_FLOATS,VERTEX_FLOATS,planFrame,type PlanScene} from './plan';
 import {recordingGl,type Attrib,type DrawSnapshot,type FakeBuffer} from './glRecorder';
-import {BIG_VIEW,defaultCamera,opening,richScene,roster,staticTerrain} from './testScenes';
+import {BIG_VIEW,defaultCamera,opening,richScene,roster,sceneOf,staticTerrain} from './testScenes';
 
 const W=1280,H=1024;
 const same=(a:ArrayLike<number>,b:ArrayLike<number>)=>a.length===b.length&&Array.from(a).every((v,i)=>v===b[i]);
@@ -145,5 +145,11 @@ describe('the GL executor, from the state at every draw call',()=>{
   const rec=recordingGl();
   const broken=new Proxy(rec.gl,{get:(t,n)=>n==='checkFramebufferStatus'?()=>0:Reflect.get(t,n)});
   expect(()=>createGlRenderer(broken,staticTerrain)).toThrow('Shadow framebuffer incomplete');
+ });
+ it('draws each move-order line over the overlay with blending at its own opacity, then leaves blending off', () => {
+  const {frame}=setup(),{plan,draws}=frame(sceneOf([],{moveLines:[{fromX:620,fromY:450,toX:760,toY:470,opacity:.75},{fromX:620,fromY:450,toX:700,toY:500,opacity:.25}]}));
+  const lines=draws.filter(d=>d.call==='drawArrays'&&d.uniforms.unlit===1&&d.caps.includes('BLEND')&&d.viewport[2]===W&&d.uniforms.viewProj.toString()===Array.from(plan.overlayProj).toString());
+  expect(plan.lineCount).toBe(2);expect(lines.map(d=>[d.first,d.count,d.uniforms.opacity])).toEqual([[plan.lines[0].first,6,.75],[plan.lines[1].first,6,.25]]);
+  expect(lines.every(d=>d.caps.includes('BLEND')&&!d.caps.includes('DEPTH_TEST'))).toBe(true);
  });
 });

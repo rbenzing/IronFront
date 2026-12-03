@@ -1,7 +1,7 @@
 import {ParticleSystem} from './Particles';
 import {defaultCamera} from '../render/Camera';
 import {createGlRenderer} from '../render/gl';
-import {FramePlan,buildTerrainVertices,inVision,planFrame,type PlanScene} from '../render/plan';
+import {FramePlan,buildTerrainVertices,inVision,planFrame,type MoveLine,type PlanScene} from '../render/plan';
 import type {Actor,OreField} from '../game/engine';
 import type {Projectile,ImpactEffect} from '../game/combat';
 
@@ -18,10 +18,10 @@ export function meshRenderer(canvas:HTMLCanvasElement){
  const scene:PlanScene={actors:[],time:0,simulationTime:0,vision:[],shots:[],ore:[],particles:particles.particles,terrain};
  const visible=(x:number,y:number)=>inVision(scene.vision,x,y);
  return {
-  draw(actors:Actor[],time:number,vision:{x:number;y:number;radius:number}[],shots:Projectile[]=[],effects:ImpactEffect[]=[],camera=defaultCamera(),ore:OreField[]=[],simulationTime=time,explored?:(x:number,y:number)=>boolean){
+  draw(actors:Actor[],time:number,vision:{x:number;y:number;radius:number}[],shots:Projectile[]=[],effects:ImpactEffect[]=[],camera=defaultCamera(),ore:OreField[]=[],simulationTime=time,explored?:(x:number,y:number)=>boolean,moveLines?:readonly MoveLine[]){
    const ratio=devicePixelRatio||1;view.width=canvas.clientWidth;view.height=canvas.clientHeight;
    if(canvas.width!==Math.round(view.width*ratio)||canvas.height!==Math.round(view.height*ratio)){canvas.width=Math.round(view.width*ratio);canvas.height=Math.round(view.height*ratio);}
-   scene.actors=actors;scene.time=time;scene.simulationTime=simulationTime;scene.vision=vision;scene.shots=shots;scene.ore=ore;scene.explored=explored;
+   scene.actors=actors;scene.time=time;scene.simulationTime=simulationTime;scene.vision=vision;scene.shots=shots;scene.ore=ore;scene.explored=explored;scene.moveLines=moveLines;
    particles.update(time,actors,effects,visible);
    renderer.execute(planFrame(scene,camera,view,plan),canvas.width,canvas.height);
   },

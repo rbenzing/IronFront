@@ -92,17 +92,12 @@ describe('overlays are placed with the camera matrix',()=>{
   const side=(i:number)=>{const j=(i+1)%4;return (px[j]-px[i])*(own.y-py[i])-(py[j]-py[i])*(own.x-px[i]);};
   const signs=[0,1,2,3].map(side);expect(signs.every(x=>x>0)||signs.every(x=>x<0)).toBe(true);
  });
- it('an overlay anchor behind the camera is skipped, and a waypoint behind it breaks the path line without NaN',()=>{
+ it('an overlay anchor behind the camera is skipped without NaN (a selected unit with a path behind it draws no bar and no path)',()=>{
   const c:Camera={x:620,y:450,distance:400,yaw:0,pitch:MIN_PITCH},ref=referenceCamera(c,VIEW);
-  const a=one('mainTank',620,450,u=>{u.selected=true;u.path=[{x:700,y:400},{x:ref.eye[0],y:ref.eye[1]+300},{x:560,y:420}];});
-  const withBehind=planFrame(sceneOf([a]),c,VIEW),count=withBehind.overlay.count;
-  a.path=[{x:700,y:400},{x:560,y:420}];const without=planFrame(sceneOf([a]),c,VIEW);
-  expect(count).toBeLessThan(without.overlay.count+1);
-  let bad=0;for(let i=0;i<withBehind.vertexFloats;i++)if(!Number.isFinite(withBehind.vertices[i]))bad++;
-  expect(bad).toBe(0);
-  // One quad (six vertices) fewer: the path through the point behind the camera draws only the first leg, where the other draws two;
-  // the legs to and from the point behind are not drawn, and no leg is invented between its neighbours.
-  expect(without.overlay.count-count).toBe(6*1);
+  const a=one('mainTank',ref.eye[0],ref.eye[1]+300,u=>{u.selected=true;u.path=[{x:700,y:400}];});
+  const plan=planFrame(sceneOf([a]),c,VIEW);
+  expect(plan.overlay.count).toBe(0);
+  for(let i=0;i<plan.vertexFloats;i++)expect(Number.isFinite(plan.vertices[i])).toBe(true);
  });
 });
 
