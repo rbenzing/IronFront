@@ -15,8 +15,10 @@ under 40 lines; detail belongs in [backlog.md](backlog.md) and [log.md](log.md).
 - Accepted and committed: WP-001, 002, 008, 003a, 003b, 004, 005, 027, 032,
   033, 044, 045, 046, 057 (GPL-3.0-only); designs WP-041, 042, 043.
   ADR-0023 Accepted; ADR-0024 Proposed.
-- Owner: push after each accepted package; the owner merges to `main` by pull
-  request and opens it (`gh` is not installed).
+- Owner: push after each accepted package. Pull request #2
+  (github.com/rbenzing/IronFront/pull/2) carries this branch into `main`; every
+  push updates it; the owner merges. `gh` is not installed — it was opened
+  through the API with the stored git login, on the owner's say-so, once.
 
 ## In flight — the tree is NOT quiet; agents share it
 
