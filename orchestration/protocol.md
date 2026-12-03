@@ -46,6 +46,11 @@ Rules for writing a contract:
 - **Proof.** An acceptance line with no test that fails on the unchanged code
   is not accepted. The implementer shows the red run. (Seven of the first
   eight reviewed packages had tests that never reached the new code.)
+- **Sweep the property, not one case.** An acceptance line that says a thing
+  selects, hits, reaches, links or fits names the input axes it must hold
+  across (pose, heading, seed, size, terrain) and its test sweeps them. Three
+  remediations in a row passed a one-case test and broke on the next input
+  (Retrospective 2).
 - **Never "no behaviour change" alone.** State the tolerance and the tie rule
   ("within 1e-9 the first-listed unit wins"), or name the oracle and at least
   two state changes it is compared across (a new game, another map, a restored
@@ -102,6 +107,8 @@ Rules for a review:
   plan and, once you have it, the baseline run — and append each finding as you
   reach it, so a run interrupted even during set-up leaves a partial report. Then hand back the same
   text. An agent without a write tool redirects its output to that path.
+- **After a remediation,** re-run the earlier repro and the property sweep
+  first, then mutate the lines the remediation changed.
 - **Mutate in a copy, never in the shared tree.** Copy `src` and the config
   files to a new folder under `TEMP`, link `node_modules` with a junction
   (`cmd //c "mklink /J <copy>\\node_modules C:\\GIT\\IronFront\\node_modules"`),
@@ -152,6 +159,10 @@ Gameplay packages paste the long battle's per-configuration summaries
   instance, and a `setTerrain` on it changes nothing the renderer reads. Read
   the import path out of a served module and import that.
 - Restart the dev server after files move.
+- Check the extreme the feature exists for (closest pose, largest size,
+  farthest distance, a re-selection, a second order), not only the default.
+  A default-pose check passed a box-select defect that showed at distance
+  200; a re-select check found a fade defect the unit tests passed.
 - Compare across every state the app can change without a reload: a new game,
   another map, a restored save. One map hid a stale-terrain blocker.
 
@@ -159,6 +170,9 @@ Gameplay packages paste the long battle's per-configuration summaries
 
 1. Every acceptance criterion is met, with evidence.
 2. Every applicable gate above passed, by someone other than the implementer.
+   For a small package with exact oracles (a refactor pinned by captured
+   hashes) the orchestrator's isolated gate and its own mutants may be the
+   review; the log says so.
 3. No open blocker or major finding.
 4. Docs updated: the item is removed from the roadmap's known issues or
    outstanding work, and the changelog has an entry.
@@ -171,7 +185,9 @@ Compiling is not done. A declared `complete` is not acceptance.
 
 - A failed gate creates a remediation task `WP-NNN-R<k>` with the findings —
   and every surviving mutant, by name — as its acceptance criteria, sent back
-  to the implementing profile.
+  to the implementing profile. The contract also states the **property**
+  that broke, and the implementer sweeps it before reporting — the named
+  repro alone is not enough.
 - After two failed remediations the orchestrator reassigns: a different
   profile, a narrower split, or the orchestrator implements it directly — and
   records why in `log.md`.

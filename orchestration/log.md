@@ -290,6 +290,16 @@ missing gates, wasted context. Each note names what changed as a result.
 - **Not applied:** nothing was removed — the log shows no gate that provably caught nothing.
 - **Events the log had not recorded:** on 2026-12-01 a usage limit ended four agents mid-run (two reviews of WP-035, the second review of WP-048, the WP-047 implementation) and their work was lost because nothing was on disk; one agent's remediation report could not be delivered while a process it had started was still running. Both are now covered by the rules above.
 
+### Retrospective 2 — 2026-12-03 (knowledge-synthesizer, after five more accepted packages)
+
+- **Did Retrospective 1 work? Partly.** 3 of 4 packages with an independent first review still failed it (WP-048, WP-047, WP-056; WP-035 passed) — too few to call a trend. Named mutants worked (every listed survivor killed in one round). Reports on disk let WP-047's remediation start from a partial review.
+- **The repeated failure:** a remediation fixes the reported case and the same property breaks on the next input — WP-047 (box point moved from below to above the picture; the test tried one heading), WP-056 (links to the single nearest city only), WP-048 (each remediation met a new resource defect). Contracts gave the repro, not the property.
+- **False claims in reports:** WP-020a "eslint clean" (it was not); WP-047 R1 "browser exact at the default pose" while the defect showed close up. The isolated gate caught the first; review caught the second.
+- **Gates:** reviewer mutation and property sweeps found every real defect; the isolated gate caught the false lint claim; the orchestrator's full replays of reviewer mutant lists found nothing new in 93 (keep only the rewritten lines plus three own mutants). Correction to the synthesizer's "browser checks found nothing": the WP-064 browser check found that re-selecting a moving unit shows no line while the unit test passes.
+- **Applied the same day to protocol.md:** Proof sweeps the property's input axes; a remediation contract states the broken property; a re-review re-runs the earlier repro and sweep first; small oracle-backed packages may be reviewed by the orchestrator's isolated gate and mutants (recorded); browser checks exercise the extreme the feature exists for.
+- **Orchestrator habits:** replay only mutants in rewritten code; one cost line per review loop in each acceptance entry from now on; if WP-056's next review fails, a fresh implementer.
+- **Not changed:** reports on disk and created first; mutation only in a copy; isolated-copy acceptance; reviewer sweeps; naming mutants; architecture review for boundary and camera changes.
+
 ### Framework note — 2026-12-03: three reviewers stopped by the model usage limit
 
 - **Event:** the WP-047 code review, the third WP-048 security review and the WP-056 code review were all ended by the same usage limit. Only the WP-047 reviewer had written anything to `orchestration/reviews/` (its partial report: baseline, flake not reproduced, 11 surviving mutants, five probes). The other two were still in their set-up and left nothing.
