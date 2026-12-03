@@ -16,6 +16,12 @@ the [roadmap](../roadmap.md).
 
 ---
 
+## Unreleased — the simulation reads the world size
+
+- **No visible change yet.** The simulation takes the map's width, height and coast from its terrain layout instead of fixed numbers: map bounds, the coast rules for ground units, ships and the naval yard, move-order limits, the fog grid, the path grid, sandbox ore fields and sandbox vision all follow the size. A Large or X-Large sandbox can now be created and played in the simulation; the renderer and the menu choice follow in later packages.
+- **Found on the way:** move orders were limited to x ≤ 1184 by numbers the design had not listed, which would have stopped any unit on a larger map from being sent east of that line.
+- **Validation:** every Medium game is unchanged (sandbox ore, a 600-step sandbox and a campaign save and restore hashed against the code before the change; golden and long-battle hashes untouched; long-battle summaries identical). Engine step time at 100 and 200 units unchanged within the spread. `npm run check` exits 0 on an isolated copy of the committed source plus this change: lint clean, 1,140 tests in 58 files, the long suite 96 tests in 6 files, strict build.
+
 ## Unreleased — move-order lines fade and groups show one line
 
 - **The line showing where units are going fades out over 3 seconds** instead of staying on screen and hiding the units under it (owner's request). A group ordered together shows **one** line, from the middle of the group to where it is going, not one per unit. Selecting a unit of a group that is still moving shows its line again for 3 seconds. The line is drawn under health bars. The details of each unit's path around obstacles are no longer drawn.

@@ -211,6 +211,16 @@ gate, and one entry per framework lesson. The orchestrator is the only writer.
 - **Cost:** 1 code review, 1 remediation, 1 browser round lost to the hot-reload artefact.
 - **Docs:** orchestrator (UI interaction model, module map, testing, changelog, roadmap counts).
 
+### WP-020b — The engine reads the world size — accepted 2026-12-03
+
+- **By** game-developer; one test-only follow-up (R1). `new GameEngine({sandboxSeed, size})`; `readonly size`, `fog {cols, rows}`, a private path grid, all derived once from the layout; every hard-coded Medium number in the engine replaced by arithmetic on the layout (a literal → formula table is in the report). **Found beyond the brief:** four literals in `command()` clamped orders to x ≤ 1184 and Medium's coast — without them no unit on a Large map could be ordered east of that line.
+- **Medium oracle:** golden and long-battle hashes untouched; long-battle summaries identical before and after; sandbox ore for seeds 0..99, a 600-step sandbox with 20 units, and a campaign save at step 300 restored and continued — all hashed against the unchanged code. Bench alternated, 3 pairs: 100 units 29.11 → 29.39 ms, 200 units 137.10 → 127.96 ms (spread).
+- **Orchestrator checks (no separate reviewer: oracle-backed refactor):** three own mutants — ground clamp red; naval clamp +36 → +30 and unscaled sandbox vision SURVIVED (hidden by the 32-unit snap at Medium and Large, and by Large's corners lying inside 2000). R1 swept the tests over Medium, Large and X-Large; both mutants then red (1 each, at X-Large), re-run by the orchestrator. `world.engine.long.test.ts` added to `test:long` by the orchestrator.
+- **Infrastructure defect found by the implementer:** from a lower-case drive-letter working directory Vitest loads some modules twice (`c:/` and `C:/`), so tests that set the terrain and drive the engine flake — reproduced by the orchestrator 8 of 12; two config fixes tried and reverted (no effect). Recorded as WP-067. Isolated-copy gates are not affected (upper-case path).
+- **Gate:** `npm run check` exit 0 on an isolated copy of HEAD (640abeb) plus this package: lint clean; 1,140 tests in 58 files; long suite 96 tests in 6 files; strict build.
+- **Cost:** no review loop; one test-only follow-up.
+- **Docs:** orchestrator (module map, testing, changelog, roadmap counts).
+
 ## Framework notes
 
 Lessons about the orchestration itself: bad assignments, contract defects,

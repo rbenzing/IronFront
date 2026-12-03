@@ -11,7 +11,7 @@
     "test": "vitest run --exclude \"**/longBattle.test.ts\" --exclude \"**/*.long.test.ts\" --exclude \"**/*.long.test.mjs\"",
     "bench": "vitest bench --run",
     "lint": "eslint . --max-warnings 0",
-    "test:long": "vitest run src/game/longBattle.test.ts src/game/city.long.test.ts src/game/enemyEconomy.long.test.ts src/game/arrival.long.test.ts tools/assets/parser.fuzz.long.test.mjs",
+    "test:long": "vitest run src/game/longBattle.test.ts src/game/world.engine.long.test.ts src/game/city.long.test.ts src/game/enemyEconomy.long.test.ts src/game/arrival.long.test.ts tools/assets/parser.fuzz.long.test.mjs",
     "check": "npm run lint && npm test && npm run test:long && npm run build",
     "assets": "node tools/assets/build.mjs"
   },

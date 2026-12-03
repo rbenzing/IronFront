@@ -1,10 +1,11 @@
 import {describe,it,expect} from 'vitest';
-import {GameEngine,FOG_CELL,FOG_COLS,FOG_ROWS} from './engine';
+import {GameEngine} from './engine';
+import {FOG_CELL} from './world';
 
 describe('explored terrain memory',()=>{
  it('reveals ground around friendly forces at the start and keeps the far side shrouded',()=>{
   const game=new GameEngine();
-  expect(FOG_COLS*FOG_CELL).toBe(1240);expect(FOG_ROWS*FOG_CELL).toBe(900);
+  expect(game.fog.cols*FOG_CELL).toBe(1240);expect(game.fog.rows*FOG_CELL).toBe(900);
   expect(game.isExplored(185,270)).toBe(true);
   expect(game.isExplored(1200,880)).toBe(false);
  });
