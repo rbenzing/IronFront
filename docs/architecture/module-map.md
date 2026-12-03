@@ -12,6 +12,7 @@ together at run time.
 | `combat.ts` | Weapon profiles, ammunition loadouts, armor ratings, impact zones, penetration, subsystem damage, projectile creation and flight | types from `engine.ts` |
 | `physics.ts` | Mobility envelopes (acceleration, turn rate, reverse ratio) per chassis class; `integrateMotion` | types from `engine.ts` |
 | `terrain.ts` | Terrain layouts (`IRON_VALLEY`, seeded `randomTerrain`) and the active layout (`setTerrain`); elevation field, slope, terrain classification, chassis traction; `COAST_Y`, the y where the water starts, read by the camera's ground surface | types from `engine.ts` |
+| `world.ts` | World size as data: `MapSize` (medium, large, xlarge) and `SIZE_SCALE`, Medium's size, the fog and path cells and the edge margin, `fogGrid` / `pathGrid` derived from a layout's size, and `sizedCoast` — the one place the coast rule for larger maps lives (owner question D13) | none |
 | `weather.ts` | Rain/wind cycle from simulation time; wet-ground mobility; rain visibility factor | types only |
 | `geometry.ts` | Game-scale footprints derived from platform dimensions, oriented-box overlap, terrain line of sight, ride factor | `platforms.ts`, `terrain.ts` |
 | `formation.ts` | Group destination slots (`assignFormation`) and group pacing (`formationSpeedCaps`) | `geometry.ts` types |

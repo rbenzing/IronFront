@@ -1,12 +1,13 @@
 import type {Kind} from './engine';
+import {MEDIUM_HEIGHT,MEDIUM_WIDTH,SIZE_SCALE,sizedCoast,type MapSize,type WorldBounds} from './world';
 
 export type TerrainType='grass'|'scrub'|'rock'|'mud'|'road'|'shore'|'water';
 export interface TerrainSample {type:TerrainType;elevationM:number;slope:number;}
 
 export interface TerrainPatch {x:number;y:number;rx:number;ry:number}
-/** Parameters of a battlefield: heightfield terms plus ground-cover patches. The southern coastline
- * (shore from y=676, water from y=700) is fixed because naval rules in the engine depend on it. */
-export interface TerrainLayout {
+/** Parameters of a battlefield: heightfield terms plus ground-cover patches. The layout is the world: it carries
+ * its width, height and southern coast (shore band, then water), which naval rules in the engine depend on. */
+export interface TerrainLayout extends WorldBounds {
   broad:{amp:number;fx:number;fy:number;px:number;py:number};
   ridge:{x:number;width:number;amp:number;phase:number};
   rolling:{a:number;b:number;pa:number;pb:number};
@@ -18,25 +19,29 @@ export interface TerrainLayout {
 
 /** The fictional Iron Valley campaign map. */
 export const IRON_VALLEY:TerrainLayout={
+  width:MEDIUM_WIDTH,height:MEDIUM_HEIGHT,coast:{shore:676,water:700},
   broad:{amp:7.5,fx:155,fy:178,px:0,py:0},ridge:{x:620,width:58,amp:11,phase:40},rolling:{a:3.2,b:2.1,pa:0,pb:0},rock:[548,686],
   mud:[{x:345,y:555,rx:112,ry:64},{x:820,y:555,rx:105,ry:57}],
   scrub:[{x:255,y:170,rx:145,ry:92},{x:930,y:310,rx:130,ry:110}],
 };
 
-/** Seeded random layout for sandbox maps; the same seed always gives the same map. */
-export function randomTerrain(seed:number):TerrainLayout{
+/** Seeded random layout for sandbox maps; the same seed and size always give the same map. At Medium the draw order and
+ * count are those of the original generator, so Medium maps are unchanged; larger sizes draw k^2 times as many patches. */
+export function randomTerrain(seed:number,size:MapSize='medium'):TerrainLayout{
+  const k=SIZE_SCALE[size],width=MEDIUM_WIDTH*k,height=MEDIUM_HEIGHT*k,coast=sizedCoast(height,k);
   let s=seed>>>0||1;
   const random=()=>{s=(Math.imul(s,1664525)+1013904223)>>>0;return s/4294967296;};
   const range=(lo:number,hi:number)=>lo+random()*(hi-lo);
-  const patches=(count:number,rx:[number,number],ry:[number,number])=>Array.from({length:count},()=>({x:range(90,1150),y:range(90,630),rx:range(...rx),ry:range(...ry)}));
-  const ridgeX=range(280,960),ridgeWidth=range(45,80);
+  const patches=(count:number,rx:[number,number],ry:[number,number])=>Array.from({length:count},()=>({x:range(90,width-90),y:range(90,coast.shore-46),rx:range(...rx),ry:range(...ry)}));
+  const ridgeX=range(280,width-280),ridgeWidth=range(45,80);
   return {
+    width,height,coast,
     broad:{amp:range(5,10),fx:range(120,200),fy:range(140,220),px:range(0,1000),py:range(0,1000)},
     ridge:{x:ridgeX,width:ridgeWidth,amp:range(6,14),phase:range(0,400)},
     rolling:{a:range(2,4),b:range(1.5,3),pa:range(0,500),pb:range(0,500)},
     rock:[ridgeX-ridgeWidth*1.2,ridgeX+ridgeWidth*1.2],
-    mud:patches(1+Math.floor(random()*3),[60,120],[40,75]),
-    scrub:patches(2+Math.floor(random()*3),[90,160],[70,120]),
+    mud:patches(k*k*(1+Math.floor(random()*3)),[60,120],[40,75]),
+    scrub:patches(k*k*(2+Math.floor(random()*3)),[90,160],[70,120]),
   };
 }
 
@@ -61,11 +66,13 @@ export function terrainSlope(x:number,y:number):number {
   const d=8,dx=(elevationAt(x+d,y)-elevationAt(x-d,y))/(2*d),dy=(elevationAt(x,y+d)-elevationAt(x,y-d))/(2*d);
   return Math.min(.42,Math.hypot(dx,dy));
 }
-/** The coast: the terrain is water from this y south, fixed because naval rules depend on it. The camera's surface reads it from here. */
-export const COAST_Y=700;
+/** Iron Valley's (Medium's) water line. Kept only for src/render/Camera.ts, which still assumes Medium; WP-020c replaces
+ * it with the active layout's coast. Terrain queries here read the layout, not this constant. */
+export const COAST_Y=IRON_VALLEY.coast.water;
 export function terrainAt(x:number,y:number):TerrainType {
-  if(y>=COAST_Y)return 'water';
-  if(y>=676)return 'shore';
+  const {coast}=active;
+  if(y>=coast.water)return 'water';
+  if(y>=coast.shore)return 'shore';
   if(active.mud.some(p=>inPatch(p,x,y)))return 'mud';
   if(x>active.rock[0]&&x<active.rock[1])return 'rock';
   if(active.scrub.some(p=>inPatch(p,x,y)))return 'scrub';

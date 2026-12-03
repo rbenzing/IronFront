@@ -39,6 +39,7 @@ The suite tests two kinds of thing:
 | Physics | `src/game/physics.test.ts` | mobility envelopes, acceleration and turn limit |
 | Arrival | `src/game/arrival.test.ts` | every mobile ground, naval and air kind (one infantry kind for the eight) reaches seeded waypoints; cornering trip times; a minimal reproduction of an orbit; a formation that used to orbit; harvester full-load and fill time |
 | Terrain | `src/game/terrain.test.ts` | terrain zones, chassis mud response, amphibious water access, slope cost, aircraft independence |
+| World size | `src/game/world.test.ts` | Iron Valley's size and coast; `randomTerrain` at Medium unchanged (200 seeds hashed against values captured before the change, and a dense sample grid); Large and X-Large layouts sized and bounded; the sampler reads the active layout's coast; fog and path grids per size |
 | Weather | `src/game/weather.test.ts` | wet-ground mobility by chassis and surface; weather follows the persisted simulation clock |
 | Geometry | `src/game/geometry.test.ts` | relative dimensions, overlap, ridge line of sight, aircraft ride |
 | Formations | `src/game/formation.test.ts` | distinct reachable endpoints, unreachable slots, group pacing, congestion slowing |

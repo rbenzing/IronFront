@@ -232,7 +232,7 @@ describe('the terrain ray does not skip features (WP-047-R1)',()=>{
   // terrainAt is water exactly where surfaceHeight is the flat 0 of the water, on every map.
   const keep=activeTerrain();
   try{
-   for(const layout of [keep,...[3,17,99].map(randomTerrain)]){
+   for(const layout of [keep,...[3,17,99].map(s=>randomTerrain(s))]){
     setTerrain(layout);
     for(const x of [10,333.3,620,901.7,1230]){
      expect(terrainAt(x,COAST_Y)).toBe('water');expect(surfaceHeight(x,COAST_Y)).toBe(0);

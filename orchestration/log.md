@@ -184,6 +184,14 @@ gate, and one entry per framework lesson. The orchestrator is the only writer.
 - **Gate:** `npm run check` exit 0 on an isolated copy of HEAD (bfb3a0c) plus this package: lint clean; fast suite **888 tests in 48 files, 6.5 s** (was 9.0 s at 5040b68); long suite 91 tests in 4 files (long battle 66, arrival 23, economy 1, fuzz 1); strict build.
 - **Note:** the fast suite is now well inside budget, but determinism.test.ts (2.9 s alone) and arrival.test.ts (2.4 s alone) remain the slowest files.
 
+### WP-020a — The world on the layout — accepted 2026-12-03
+
+- **By** game-developer, from the design in briefs/WP-020.md. `TerrainLayout` carries `width`, `height`, `coast`; new pure `src/game/world.ts` (`MapSize`, `SIZE_SCALE`, `fogGrid`, `pathGrid` with `Math.round`, `sizedCoast` — the sea grows with the map, the default for owner question D13); `randomTerrain(seed, size)` scales ranges and counts (×k²) while keeping draw order and count at Medium; `terrainAt` reads the active layout's coast; `COAST_Y` kept as Iron Valley's water line for the camera until WP-020c.
+- **Medium oracle:** 200 seeds' layouts (world fields stripped) hash to values captured on the unchanged code; a dense sample grid of `terrainAt`/`elevationAt` equal for Iron Valley and two seeds; golden and long-battle hashes unchanged.
+- **Orchestrator checks (no separate reviewer: a small refactor with strong oracles):** three mutants red — Large shore offset 24 → 23 (6 red), sampler reading Iron Valley's coast instead of the active layout's (1 red), mud count ×k instead of ×k² (2 red). Two defects in the delivery fixed by the orchestrator: `Camera.test.ts` passed `randomTerrain` to `.map`, so the index arrived as the new `size` argument (one line: `.map(s=>randomTerrain(s))` — reported by the implementer, outside its scope); and `world.test.ts` failed lint (three unused destructured names) although the report said eslint was clean — replaced with an `Object.entries` filter that keeps key order.
+- **Gate:** `npm run check` exit 0 on an isolated copy of HEAD (163abb4) plus this package: lint clean; 1,036 tests in 53 files (7.8 s); long suite 91; strict build.
+- **Docs:** orchestrator (module map, testing, changelog, roadmap counts).
+
 ## Framework notes
 
 Lessons about the orchestration itself: bad assignments, contract defects,

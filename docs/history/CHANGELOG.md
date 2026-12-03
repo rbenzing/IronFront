@@ -16,6 +16,12 @@ the [roadmap](../roadmap.md).
 
 ---
 
+## Unreleased — world size is data on the terrain layout
+
+- **No visible change.** Every map is generated exactly as before. This is the first step toward a choice of map size (Medium, Large, X-Large).
+- **What changed:** a terrain layout now carries its width, height and coast. `randomTerrain(seed, size)` can generate Large (2480 × 1800) and X-Large (4960 × 3600) layouts, with its mud and scrub patches, its ridge and its coast scaled to the size. A new module, `src/game/world.ts`, derives the fog and path grids from the size. The engine, renderer and camera still use today's size; they follow in later packages.
+- **Validation:** Medium layouts hash identically to values captured before the change for 200 seeds; the golden and long-battle hashes are unchanged. `npm run check` exits 0 on an isolated copy of the committed source plus this change: lint clean, 1,036 tests in 53 files, the long suite 91 tests in 4 files, strict build.
+
 ## Unreleased — the battlefield is seen through a perspective orbit camera
 
 - **The battlefield is seen from an elevated, angled perspective camera.** The
