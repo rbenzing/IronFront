@@ -106,7 +106,7 @@ Decomposed when M1 is accepted; listed so the order is visible.
 |---|---|---|---|
 | WP-015 | Strategic and tactical enemy planner beyond the fixed build order (research first) | M3 | WP-013 |
 | WP-030 | Roads as a network the simulation routes and supplies on | M4 | WP-022 |
-| WP-056 | [C1] City generator: pure `src/game/city.ts` under the interface in [briefs/WP-043.md](briefs/WP-043.md) — deterministic, samplers injected, streets wide enough for the widest ground unit, no module state. New files only, no lock; `in-progress` (2026-12-03) | M4 | WP-043 |
+| WP-056 | [C1] City generator: pure `src/game/city.ts` under the interface in [briefs/WP-043.md](briefs/WP-043.md) — deterministic, samplers injected, streets wide enough for the widest ground unit, no module state. New files only, no lock; `in-progress` — R1 (CityPlan carries width and height; O(1) `buildingAt`) done; code review running | M4 | WP-043 |
 | WP-031 | Generated cities in play: damage and rubble state (C2), engine integration (C3), save schema 13 with seed, world size and generator version (C4), streets in the road network (C5), renderer data and attack orders (C6) | M4 | WP-056, WP-013, WP-021, WP-022, WP-030 |
 | WP-040 | Roster audit against a 2020+ era; carrier air operations and submarine stealth | M5 | owner decision D2 |
 
@@ -134,7 +134,7 @@ it importing `src/ui/` or React. After WP-046, packages on disjoint
 |---|---|---|---|---|---|
 | WP-045 | [E1] The projection is one matrix shared by the shader, `projectPoint` and picking; no visible change | game-developer | RENDER, `Camera.ts`, `MeshPicking.ts` | — | accepted |
 | WP-046 | [E2] Pure frame plan, GL executor, draw and triangle counters with budget tests; no visible change | game-developer | RENDER | WP-045 | accepted |
-| WP-047 | [E3] Perspective orbit camera with ray-based selection, placement and picking (architecture gate; camera ADR) | game-developer | RENDER, `Camera.ts`, `World.tsx`, `MeshPicking.ts`, `MeshLOD.ts` | WP-046 | in-progress |
+| WP-047 | [E3] Perspective orbit camera with ray-based selection, placement and picking (architecture gate; camera ADR) | game-developer | RENDER, `Camera.ts`, `World.tsx`, `MeshPicking.ts`, `MeshLOD.ts` | WP-046 | in-progress — R1 (architecture review fail: box-select misses aircraft; code review partial: 11 surviving mutants) |
 | WP-058 | Migrate the renderer from WebGL 2 to WebGPU (owner's instruction, 2026-12-03). Design first: what moves (the GL layer, the shaders from GLSL to WGSL, the recording test double), browser and test-runner support, whether any fallback is kept, and the order against the remaining engine packages. Then implementation packages decomposed from the design. Supersedes ADR-0004 and the "no WebGPU backend" line of ADR-0023 | architect-reviewer (design), game-developer | RENDER | WP-047 | accepted (design: [briefs/WP-058.md](briefs/WP-058.md)) |
 | WP-064 | Move-order lines fade out and groups show one line (owner's request, 2026-12-03): the line showing where a selected unit is going fades to nothing over 3 seconds instead of staying on screen, and a group ordered together shows a single line, not one per unit. Render-only: the fade clock lives in the presentation layer, never in the simulation (ADR-0012) | game-developer | RENDER | WP-047 | blocked |
 | WP-059 | [G1] Executor seam (`FrameExecutor`) and asynchronous renderer open, on WebGL; no visible change | game-developer | RENDER, `World.tsx` | WP-047 | blocked |
@@ -142,7 +142,7 @@ it importing `src/ui/` or React. After WP-046, packages on disjoint
 | WP-061 | [G4] WebGPU device loss, resize and error surfacing | game-developer | RENDER | WP-060 | blocked |
 | WP-062 | [G5] Cutover: WebGPU default, WebGL deleted, "WebGPU required" screen, decision record accepted | game-developer, documentation-engineer | RENDER, DOCS | WP-061 | blocked |
 | WP-063 | [G6] Native reversed-Z depth; near plane re-derived (closer camera, flatter pitch) | game-developer | RENDER | WP-062 | blocked |
-| WP-048 | [E5] Asset pipeline: hand-written GLB parser, asset manifest with licence and budget checks in the gate, `npm run assets` building a first Blender-scripted model | tooling-engineer | PKG, new `src/render/glb*`, `assets/`, `tools/` | WP-042 | in-progress |
+| WP-048 | [E5] Asset pipeline: hand-written GLB parser, asset manifest with licence and budget checks in the gate, `npm run assets` building a first Blender-scripted model | tooling-engineer | PKG, new `src/render/glb*`, `assets/`, `tools/` | WP-042 | in-progress — R2 delivered, gate green on an isolated copy; third security review running |
 | WP-049 | [E6] Loaded models drawn and picked: node hierarchy, matrix instances, ray picking; one tank, procedural fallback elsewhere | game-developer | RENDER, `MeshPicking.ts` | WP-047, WP-048 | blocked |
 | WP-050 | [E7] Textured materials, tone mapping, water | game-developer | RENDER | WP-023, WP-049 | blocked |
 | WP-051 | [E8] Cascaded shadows | game-developer | `Shadow.ts`, RENDER | WP-047 | blocked |
