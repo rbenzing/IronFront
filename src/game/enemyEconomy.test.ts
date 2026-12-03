@@ -1,11 +1,11 @@
 import {describe,it,expect,afterEach} from 'vitest';
 import {GameEngine,STARTING_CREDITS,catalog} from './engine';
 import {IRON_VALLEY,setTerrain} from './terrain';
+import {idleCampaign,redOf} from './idleCampaign';
 
 /** The enemy economy (WP-032): the red side starts with the player's credits and cannot wait forever on an item it can never afford. */
 afterEach(()=>setTerrain(IRON_VALLEY));
 
-const redOf=(g:GameEngine,kind:string)=>g.actors.filter(a=>a.team==='red'&&a.kind===kind);
 /** The planner runs when the tick crosses a 9.5 s boundary after 14 s; this tick makes the next step plan. */
 const PLAN_TICK=18950;
 
@@ -25,30 +25,21 @@ describe('enemy starting funds',()=>{
 });
 
 describe('enemy income loop',()=>{
- it('an unfunded campaign engine with an idle player gets a refinery, a harvester, rising credits and a combat unit',()=>{
-  setTerrain(IRON_VALLEY);
-  const g=new GameEngine({seed:1});
-  const MAX_STEPS=12000;
-  let lowAfterPurchases=Infinity,rose=false,combatAt=-1,prev=g.enemyCredits;
-  const startingTanks=redOf(g,'lightTank').length;
-  // The idle player builds no defence, so red's starting tank would raze the headquarters before red's own economy has paid for
-  // anything (about step 7500 on this seed). The headquarters is held at full health so the income loop can be observed to the end.
-  const hq=g.actors.find(a=>a.team==='blue'&&a.kind==='command')!,hqHp=hq.hp;
-  for(let i=1;i<=MAX_STEPS&&g.running;i++){
-   hq.hp=hqHp;g.step();
+ it('an unfunded campaign engine with an idle player gets a refinery, a harvester and rising credits',()=>{
+  let lowAfterPurchases=Infinity,rose=false,prev=Infinity;
+  const {g}=idleCampaign(12000,(g)=>{
    const earning=redOf(g,'refinery').length>0&&redOf(g,'harvester').length>0;
    if(earning){
     if(g.enemyCredits>prev)rose=true;
     if(g.enemyQueue.length===0)lowAfterPurchases=Math.min(lowAfterPurchases,g.enemyCredits);
    }
    prev=g.enemyCredits;
-   if(combatAt<0&&redOf(g,'lightTank').length>startingTanks){combatAt=i;break;}
-  }
+   return rose&&Number.isFinite(lowAfterPurchases);
+  });
   expect(redOf(g,'refinery').length,'red refineries').toBeGreaterThan(0);
   expect(redOf(g,'harvester').length,'red harvesters').toBeGreaterThan(0);
   expect(rose,'enemyCredits rose at least once after the income pair existed').toBe(true);
   expect(Number.isFinite(lowAfterPurchases)).toBe(true);
-  expect(combatAt,`first red Stryker within ${MAX_STEPS} steps`).toBeGreaterThan(0);
  });
 });
 

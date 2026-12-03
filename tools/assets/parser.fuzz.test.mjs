@@ -3,15 +3,9 @@
 // anything it returns. Small and fast on purpose (a few hundred cases); the case
 // mix covers byte flips, truncation, header words, JSON value swaps and raw
 // JSON text corruption.
-import { readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { GLB_LIMITS, GlbError, findNode, instancedVertices, meshTriangles, modelBounds, modelTriangles, parseGlb, worldMatrices } from '../../src/render/glb.ts';
 import { packGlb } from './fixtures.mjs';
-
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const tank = new Uint8Array(readFileSync(join(root, 'public', 'models', 'tank-generic.glb')));
+import { SWAPS, dv, exercise, jsonLength, leafPaths, packSwapped, swapPaths, tank, tankBin, tankJson } from './fuzzSupport.mjs';
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -24,69 +18,10 @@ function mulberry32(seed) {
   };
 }
 
-const dv = (b) => new DataView(b.buffer, b.byteOffset, b.byteLength);
-const jsonLength = dv(tank).getUint32(12, true);
-const tankJson = JSON.parse(new TextDecoder().decode(tank.subarray(20, 20 + jsonLength)));
-const tankBin = tank.subarray(28 + jsonLength);
-
-/** Runs one input; fails the test on any exception that is not a GlbError. */
-function exercise(label, bytes) {
-  let model;
-  try {
-    model = parseGlb(bytes);
-  } catch (e) {
-    if (!(e instanceof GlbError)) throw new Error(`${label}: ${e?.constructor?.name}: ${String(e?.message).slice(0, 120)}`);
-    expect(e.message.length, `${label}: message length`).toBeLessThan(400);
-    return 'rejected';
-  }
-  helpersAgree(label, model);
-  return 'accepted';
-}
-
-const F32_MAX = 3.4028234663852886e38;
-
-/**
- * Every helper on a model the parser accepted: none may throw, and the work
- * is bounded by the parser's limits, not by the file (instanced vertices are
- * what modelBounds visits; nodes x primitives is what modelTriangles visits).
- */
-function helpersAgree(label, model) {
-  const world = worldMatrices(model);
-  expect(world, `${label}: world matrices`).toHaveLength(model.nodes.length);
-  for (const m of world) expect(m.every(Number.isFinite), `${label}: finite world matrix`).toBe(true);
-  const verts = instancedVertices(model);
-  expect(verts, `${label}: instanced vertices`).toBeLessThanOrEqual(GLB_LIMITS.instancedVertices);
-  const bounds = modelBounds(model);
-  if (bounds === null) expect(verts, `${label}: no bounds only without vertices`).toBe(0);
-  else {
-    for (const v of [...bounds.min, ...bounds.max]) expect(Math.abs(v) <= F32_MAX, `${label}: bound ${v} fits a float`).toBe(true);
-    for (let a = 0; a < 3; a++) expect(bounds.min[a], `${label}: min <= max`).toBeLessThanOrEqual(bounds.max[a]);
-  }
-  let triangles = 0;
-  for (const n of model.nodes) if (n.mesh !== null) triangles += meshTriangles(model.meshes[n.mesh]);
-  expect(modelTriangles(model), `${label}: triangles`).toBe(triangles);
-  expect(Number.isInteger(triangles), `${label}: whole triangles`).toBe(true);
-  for (const n of model.nodes) expect(model.nodes[findNode(model, n.name)].name).toBe(n.name);
-  // the caller owns what worldMatrices returns
-  if (world.length > 0) {
-    const before = Array.from(model.nodes[model.order[0]].local);
-    world[model.order[0]].fill(7);
-    expect(Array.from(model.nodes[model.order[0]].local)).toEqual(before);
-  }
-}
-
 const HOSTILE = [
   -1, 0.5, 2 ** 31, 2 ** 53, 1e39, 1e308, null, true, '', 'x', 'VEC3', '__proto__', [], [[]], [0], [1e39, 0, 0, 1], {}, { toString: 1 },
   { valueOf: 1, toString: 1 }, { length: 3 },
 ];
-
-function leafPaths(node, path = [], out = []) {
-  if (node !== null && typeof node === 'object') {
-    out.push(path);
-    for (const k of Object.keys(node)) leafPaths(node[k], [...path, k], out);
-  } else out.push(path);
-  return out;
-}
 
 describe('parseGlb fuzz on tank-generic.glb', () => {
   it('starts from a file that parses', () => {
@@ -143,21 +78,14 @@ describe('parseGlb fuzz on tank-generic.glb', () => {
     expect(rejected).toBeGreaterThan(100);
   });
 
-  it('survives every JSON leaf swapped for each of four hostile values', () => {
-    const swaps = [{ toString: 1 }, [[[0]]], null, -1];
-    const paths = leafPaths(tankJson).filter((p) => p.length > 0);
-    let cases = 0;
-    for (const p of paths) {
-      for (const swap of swaps) {
-        const j = structuredClone(tankJson);
-        let at = j;
-        for (const key of p.slice(0, -1)) at = at[key];
-        at[p[p.length - 1]] = structuredClone(swap);
-        exercise(`swap ${p.join('.')} -> ${JSON.stringify(swap)}`, packGlb(j, tankBin));
-        cases += 1;
-      }
-    }
-    expect(cases).toBeGreaterThan(500);
+  it('survives every JSON leaf swapped for one of four hostile values (the full leaf x value product is in parser.fuzz.long.test.mjs)', () => {
+    // Every leaf is swept once, the hostile value rotating with the leaf's position, so each value meets a quarter of the leaves.
+    const paths = swapPaths();
+    paths.forEach((p, i) => {
+      const swap = SWAPS[i % SWAPS.length];
+      exercise(`swap ${p.join('.')} -> ${JSON.stringify(swap)}`, packSwapped(p, swap));
+    });
+    expect(paths.length).toBeGreaterThan(500);
   });
 
   it('survives raw JSON text corruption inside a valid container', () => {

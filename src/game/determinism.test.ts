@@ -19,9 +19,43 @@ const act=(g:GameEngine,i:number)=>{
  g.step();
 };
 const runTo=(g:GameEngine,from:number,to:number)=>{for(let i=from;i<to;i++)act(g,i);};
-const finals=new Map<number,string>();
-/** The save after the whole script; one run per seed is shared by the tests that compare it. */
-const final=(seed:number)=>{let save=finals.get(seed);if(save===undefined){const g=new GameEngine({seed});runTo(g,0,STEPS);save=g.serialize();finals.set(seed,save);}return save;};
+/** The save is compared, and kept for a restore, at every multiple of this many steps. */
+const CHECK_EVERY=50;
+interface Reference{
+ /** serialize() before the script (key 0) and after every CHECK_EVERY steps. */
+ saves:Map<number,string>;
+ /** Draws from the seeded stream, counted from outside the engine, and the stream state after the script. */
+ draws:number;rng:number;
+ /** Calls to Math.random during the whole run, construction included. */
+ mathRandomCalls:number;
+}
+const references=new Map<number,Reference>();
+/**
+ * One run of the whole script per seed, shared by the tests that compare against it, so that no test pays for a run another has done.
+ * Draw sites counted: one per medic per step (alive after the step), one per unit the player's production finishes. Math.random is
+ * spied on for the run.
+ */
+const reference=(seed:number):Reference=>{
+ let ref=references.get(seed);
+ if(ref===undefined){
+  const spy=vi.spyOn(Math,'random');
+  const g=new GameEngine({seed});
+  const saves=new Map<number,string>([[0,g.serialize()]]);
+  const seen=new Set(g.actors.map(a=>a.id));
+  let draws=0;
+  for(let i=0;i<STEPS;i++){
+   act(g,i);
+   for(const a of g.actors){if(a.kind==='medic')draws++;if(!seen.has(a.id)){seen.add(a.id);if(a.team==='blue')draws++;}}
+   if((i+1)%CHECK_EVERY===0)saves.set(i+1,g.serialize());
+  }
+  ref={saves,draws,rng:g.rng,mathRandomCalls:spy.mock.calls.length};
+  spy.mockRestore();
+  references.set(seed,ref);
+ }
+ return ref;
+};
+/** The save after the whole script. */
+const final=(seed:number)=>reference(seed).saves.get(STEPS)!;
 /** A save with the random state removed: what is left is game state only, so a difference is caused by the stream, not by the seed field. */
 const withoutRng=(raw:string)=>{const doc=JSON.parse(raw) as Record<string,unknown>;delete doc.rng;return JSON.stringify(doc);};
 const doc=(g:GameEngine)=>JSON.parse(g.serialize()) as Record<string,unknown>;
@@ -47,52 +81,35 @@ const battle=(seed:number)=>{
 };
 
 describe('deterministic engine (ADR-0021)',()=>{
- it('T1: same seed and script give equal saves at every 100-step checkpoint',()=>{
-  const a=new GameEngine({seed:1}),b=new GameEngine({seed:1});
-  expect(a.serialize()).toBe(b.serialize());
+ it(`T1: same seed and script give equal saves at every ${CHECK_EVERY}-step checkpoint (a fresh run against the shared reference run)`,()=>{
+  const saves=reference(1).saves,g=new GameEngine({seed:1});
+  expect(g.serialize()).toBe(saves.get(0));
   for(let i=0;i<STEPS;i++){
-   act(a,i);act(b,i);
-   if((i+1)%100===0){
-    const sa=a.serialize(),sb=b.serialize();
-    if(sa!==sb)expect.fail(`first difference at step ${i+1}`);
-   }
+   act(g,i);
+   if((i+1)%CHECK_EVERY===0&&g.serialize()!==saves.get(i+1))expect.fail(`first difference at step ${i+1}`);
   }
   expect(SIM_STEP_MS).toBe(50);
  });
  it('T2: different seeds give different saves',()=>{expect(final(1)).not.toBe(final(2));});
  it('T2b: different seeds differ in game state, not only in the rng field',()=>{expect(withoutRng(final(1))).not.toBe(withoutRng(final(2)));});
  it('T2c: the script consumes the stream: rng equals the reference state after the counted draws',()=>{
-  // Draw sites: one per medic per step (alive after the step), one per unit the player's production finishes.
-  // N is counted from outside the engine, from the actors visible after each step.
-  const g=new GameEngine({seed:1});
-  const seen=new Set(g.actors.map(a=>a.id));
-  let draws=0;
-  for(let i=0;i<STEPS;i++){
-   act(g,i);
-   draws+=g.actors.filter(a=>a.kind==='medic').length;
-   for(const a of g.actors)if(!seen.has(a.id)){seen.add(a.id);if(a.team==='blue')draws++;}
-  }
+  // N is counted from outside the engine, from the actors visible after each step (see reference()).
+  const {draws,rng}=reference(1);
   expect(draws).toBeGreaterThan(0);
   let expected=1;for(let i=0;i<draws;i++)expected=nextRandomState(expected);
-  expect(g.rng).not.toBe(1);
-  expect(g.rng).toBe(expected);
+  expect(rng).not.toBe(1);
+  expect(rng).toBe(expected);
  });
  it.each([250,400,650])('T3: save at step %i, restore into another seed, continue: identical to the uninterrupted run',(cut)=>{
-  const whole=final(1);
-  const a=new GameEngine({seed:1});runTo(a,0,cut);
-  const saved=a.serialize();
+  // The save at the cut is the reference run's own and the uninterrupted run is that reference, which T1 shows a fresh run reproduces.
+  const saved=reference(1).saves.get(cut)!;
   const b=new GameEngine({seed:2});
   expect(b.restore(saved)).toBe(true);
   expect(b.serialize()).toBe(saved);
-  runTo(a,cut,STEPS);runTo(b,cut,STEPS);
-  expect(a.serialize()).toBe(b.serialize());
-  expect(a.serialize()).toBe(whole);
+  runTo(b,cut,STEPS);
+  expect(b.serialize()).toBe(final(1));
  });
- it('T4: never calls Math.random',()=>{
-  const spy=vi.spyOn(Math,'random');
-  runTo(new GameEngine({seed:1}),0,STEPS);
-  expect(spy).not.toHaveBeenCalled();
- });
+ it('T4: never calls Math.random (counted over the whole reference run, construction included)',()=>{expect(reference(1).mathRandomCalls).toBe(0);});
  describe('T5: migration from schema 11',()=>{
   const base=()=>{const g=new GameEngine({seed:5});runTo(g,0,120);return JSON.parse(g.serialize()) as Record<string,unknown>;};
   it('restores a version 11 save with a message and no rng from the default seed, and re-saves as 12',()=>{

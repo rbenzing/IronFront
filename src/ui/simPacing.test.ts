@@ -27,16 +27,20 @@ describe('pace',()=>{
   expect(pace(49,5000,2)).toEqual({steps:2,bank:49,alpha:.98});
  });
  it('never runs more than ceil(speed) steps in a frame, however long the frame, and keeps alpha in [0,1)',()=>{
+  // 28,000 frames: the violations are collected with plain comparisons and asserted once, because an expect() call per property per frame costs more than the pacing itself.
+  const violations:string[]=[];
   for(const speed of [.25,.5,1,1.5,2,3,4]){
    let bank=0;
    for(let i=0;i<4000;i++){
     const r=pace(bank,[0,1,16.7,33,49.9,50,51,200,5000,1e9][i%10],speed);bank=r.bank;
-    expect(r.steps,`speed ${speed} frame ${i}`).toBeLessThanOrEqual(Math.ceil(speed));
-    expect(r.bank).toBeGreaterThanOrEqual(0);expect(r.bank).toBeLessThan(SIM_STEP_MS);
-    expect(r.alpha).toBeGreaterThanOrEqual(0);expect(r.alpha).toBeLessThan(1);
-    expect(r.alpha).toBe(r.bank/SIM_STEP_MS);
+    const at=`speed ${speed} frame ${i}`;
+    if(!(r.steps<=Math.ceil(speed)))violations.push(`${at}: ${r.steps} steps, cap ${Math.ceil(speed)}`);
+    if(!(r.bank>=0&&r.bank<SIM_STEP_MS))violations.push(`${at}: bank ${r.bank}`);
+    if(!(r.alpha>=0&&r.alpha<1))violations.push(`${at}: alpha ${r.alpha}`);
+    if(r.alpha!==r.bank/SIM_STEP_MS)violations.push(`${at}: alpha ${r.alpha} is not bank ${r.bank} / step`);
    }
   }
+  expect(violations.slice(0,5)).toEqual([]);
  });
  it('banks nothing for a negative frame and never goes negative',()=>{expect(pace(10,-30,1)).toEqual({steps:0,bank:10,alpha:.2});expect(pace(0,-1,2)).toEqual({steps:0,bank:0,alpha:0});expect(pace(-5,0,1)).toEqual({steps:0,bank:0,alpha:0});});
  it('banks nothing at speed 0 or a negative speed',()=>{expect(pace(0,50,0)).toEqual({steps:0,bank:0,alpha:0});expect(pace(20,50,-1)).toEqual({steps:0,bank:20,alpha:.4});});

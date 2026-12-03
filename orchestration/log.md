@@ -166,6 +166,13 @@ gate, and one entry per framework lesson. The orchestrator is the only writer.
 - **ADR-0024** stays Proposed until the first loaded model ships (WP-049).
 - **Docs:** documentation-engineer.
 
+### WP-066 — Fast suite back under its time budget — accepted 2026-12-03
+
+- **By** game-developer. The fast suite had reached 10.5 s on an isolated copy (budget about 10 s) and the parser fuzz test timed out at 5 s in full parallel runs on a loaded machine (5.8 s and 6.7 s; 1.7 s alone) — a flaky gate. Shared expensive setups (one determinism reference run per seed; arena helpers in `arrivalSupport.ts`; `idleCampaign.ts`; `fuzzSupport.mjs`), plain comparisons instead of an `expect` per frame in simPacing, and three exhaustive proofs moved to the long suite with nothing dropped: the full fuzz product (`parser.fuzz.long.test.mjs`; the fast file still sweeps every leaf once), the remaining arrival starts (fast + long = the original 100/200 per kind), the first-combat-unit assertion (`enemyEconomy.long.test.ts`). `npm test` excludes `*.long.test.ts` and `*.long.test.mjs`; `npm run test:long` runs them.
+- **Proofs kept** (implementer's runs, red before and after): arrival heading wrap removed 27 of 33 red (fast) — re-run by the orchestrator: 27 failed of 33; cornering cap removed 16 red; determinism planted defects (Math.random in a step, serialize dropping a field, restore not resuming the stream) red as before; WP-032 fix reverted red as before; simPacing step cap raised red. One narrow parser mutant (hostile value only at `scenes` paths) is now caught only by the long suite. No golden literal changed.
+- **Gate:** `npm run check` exit 0 on an isolated copy of HEAD (bfb3a0c) plus this package: lint clean; fast suite **888 tests in 48 files, 6.5 s** (was 9.0 s at 5040b68); long suite 91 tests in 4 files (long battle 66, arrival 23, economy 1, fuzz 1); strict build.
+- **Note:** the fast suite is now well inside budget, but determinism.test.ts (2.9 s alone) and arrival.test.ts (2.4 s alone) remain the slowest files.
+
 ## Framework notes
 
 Lessons about the orchestration itself: bad assignments, contract defects,
