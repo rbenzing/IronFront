@@ -13,7 +13,8 @@
 import {catalog,type Actor,type OreField} from '../game/engine';
 import {projectileHeight,type Projectile} from '../game/combat';
 import {footprint} from '../game/geometry';
-import {terrainAt} from '../game/terrain';
+import {IRON_VALLEY,terrainAt} from '../game/terrain';
+import {fogGrid,type WorldBounds} from '../game/world';
 import {battlefieldSun,type Sun} from './Lighting';
 import {vegetation,weatherAt} from './Environment';
 import {shadowMatrix} from './Shadow';
@@ -63,13 +64,17 @@ export interface PlanScene {
  moveLines?:readonly MoveLine[];
  /** The static ground vertices of the active map, as uploaded by the GL layer: the terrain counters read this array. */
  terrain:Float32Array;
+ /** The active map's size and coast: the fog overlay covers it, and the shadow volume is centred on it. */
+ world:WorldBounds;
+ /** The fog sheet's corner heights for `world` (`buildFogHeights`), built once with the terrain so the overlay does no sampling per frame. */
+ fogHeights:Float64Array;
 }
 
 /** Particle layers in draw order. */
 export const PARTICLE_KINDS:readonly ParticleKind[]=['dust','smoke','debris','fire','flash'];
 const PASS_NAMES:readonly PassName[]=['shadow','colour','particles','rain','overlay'];
 const RAIN_OPACITY=.45;
-const WORLD_W=1240,WORLD_H=900,CELL=TERRAIN_CELL;
+const CELL=TERRAIN_CELL;
 
 /** Is a point inside any vision circle. */
 export function inVision(vision:readonly {x:number;y:number;radius:number}[],x:number,y:number):boolean {
@@ -81,20 +86,30 @@ type C=readonly [number,number,number];
 const terrainColors:Record<string,C>={grass:[.22,.32,.23],scrub:[.27,.34,.19],rock:[.43,.42,.36],mud:[.34,.27,.19],shore:[.52,.47,.31],water:[.12,.29,.37]};
 /** The static ground and vegetation as interleaved position and colour vertices (built once; never changes). */
 /** Rebuilt for each renderer: the map can change between games (`setTerrain`), so nothing here is cached. */
-export function buildTerrainVertices():Float32Array {
+export function buildTerrainVertices(world:WorldBounds=IRON_VALLEY):Float32Array {
  const data:number[]=[];
  const tri=(a:C,b:C,c:C,col:C)=>{for(const v of [a,b,c])data.push(...v,...col);};
  const quad=(a:C,b:C,c:C,d:C,col:C)=>{tri(a,b,c,col);tri(a,c,d,col);};
- for(let y=0;y<WORLD_H;y+=CELL)for(let x=0;x<WORLD_W;x+=CELL){
+ for(let y=0;y<world.height;y+=CELL)for(let x=0;x<world.width;x+=CELL){
   const c=terrainColors[terrainAt(x+10,y+10)],a:C=[x,y,surfaceHeight(x,y)],b:C=[x+CELL,y,surfaceHeight(x+CELL,y)],d:C=[x,y+CELL,surfaceHeight(x,y+CELL)],e:C=[x+CELL,y+CELL,surfaceHeight(x+CELL,y+CELL)];
   const k=1+Math.max(-.2,Math.min(.2,(a[2]-b[2])*.07));
   quad(a,b,e,d,[c[0]*k,c[1]*k,c[2]*k]);
  }
- for(const plant of vegetation()){
+ for(const plant of vegetation(world)){
   const {x,y,height:h,radius:r}=plant,z=surfaceHeight(x,y);
   for(let i=0;i<6;i++){const a=i*Math.PI/3,b=(i+1)*Math.PI/3;tri([x+r*Math.cos(a),y+r*Math.sin(a),z],[x+r*Math.cos(b),y+r*Math.sin(b),z],[x,y,z+h],[.13,.25,.11]);}
  }
  return new Float32Array(data);
+}
+/** How far the fog sheet floats above the ground, so the two do not fight for depth. */
+const FOG_LIFT=.12;
+/** Ground height plus `FOG_LIFT` at every cell corner of `world`, row by row: (cols+1)*(rows+1) values. Built with the terrain, for the
+ * same map, because sampling four corners of every unexplored cell each frame cost about 1 ms at Large. Throws when a side is not a
+ * whole number of cells (`fogGrid`). */
+export function buildFogHeights(world:WorldBounds):Float64Array {
+ const {cols,rows}=fogGrid(world),heights=new Float64Array((cols+1)*(rows+1));
+ for(let cy=0,i=0;cy<=rows;cy++)for(let cx=0;cx<=cols;cx++)heights[i++]=surfaceHeight(cx*CELL,cy*CELL)+FOG_LIFT;
+ return heights;
 }
 /** The reusable result of `planFrame`: batches for every pass over shared instance and vertex storage, and the counters. */
 export class FramePlan {
@@ -222,7 +237,7 @@ export function planFrame(scene:PlanScene,camera:ProjectionCamera,view:Projectio
  const W=view.width,H=view.height,time=scene.time,actors=scene.actors;
  const sun=battlefieldSun(time,out.sun),weather=weatherAt(scene.simulationTime);
  sun.intensity*=1-weather.cloud;
- shadowMatrix(sun.direction,out.lightMatrix);
+ shadowMatrix(sun.direction,scene.world,out.lightMatrix);
  const m=viewProjection(camera,view,out.matrix);out.viewProj.set(m);screenProjection(view,out.overlayProj);frustumPlanes(m,out.planes);
 
  // Actors: instances per part, and a selection marker under every selected actor.
@@ -255,10 +270,13 @@ export function planFrame(scene:PlanScene,camera:ProjectionCamera,view:Projectio
   out.tri(shot.x-dx,shot.y-dy,z,shot.x+2,shot.y,z+2,shot.x,shot.y+2,z-1);
  }
  out.colour(.08,.11,.12);
- for(let y=0;y<WORLD_H;y+=CELL)for(let x=0;x<WORLD_W;x+=CELL){
+ const fogCols=scene.world.width/CELL,fogRows=scene.world.height/CELL,fogStride=fogCols+1,fog=scene.fogHeights;
+ if(fog.length!==fogStride*(fogRows+1))throw new Error('fogHeights were not built for this world.');
+ for(let cy=0;cy<fogRows;cy++)for(let cx=0;cx<fogCols;cx++){
+  const x=cx*CELL,y=cy*CELL;
   if(scene.explored?scene.explored(x+10,y+10):inVision(scene.vision,x+10,y+10))continue;
-  const z0=surfaceHeight(x,y)+.12,z1=surfaceHeight(x+CELL,y)+.12,z2=surfaceHeight(x+CELL,y+CELL)+.12,z3=surfaceHeight(x,y+CELL)+.12;
-  out.quad(x,y,z0,x+CELL,y,z1,x+CELL,y+CELL,z2,x,y+CELL,z3);
+  const i=cy*fogStride+cx;
+  out.quad(x,y,fog[i],x+CELL,y,fog[i+1],x+CELL,y+CELL,fog[i+fogStride+1],x,y+CELL,fog[i+fogStride]);
  }
  out.sceneVertices=out.vertexCount;
 

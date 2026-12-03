@@ -66,9 +66,9 @@ export function terrainSlope(x:number,y:number):number {
   const d=8,dx=(elevationAt(x+d,y)-elevationAt(x-d,y))/(2*d),dy=(elevationAt(x,y+d)-elevationAt(x,y-d))/(2*d);
   return Math.min(.42,Math.hypot(dx,dy));
 }
-/** Iron Valley's (Medium's) water line. Kept only for src/render/Camera.ts, which still assumes Medium; WP-020c replaces
- * it with the active layout's coast. Terrain queries here read the layout, not this constant. */
-export const COAST_Y=IRON_VALLEY.coast.water;
+/** The height units stand at: the analytic land, and 0 on the water, from the active layout's water line south. The cliff belongs
+ * to the terrain, so the renderer, picking and effects share this one function (Camera re-exports it as `surfaceHeight`). */
+export const groundHeight=(x:number,y:number)=>y>=active.coast.water?0:elevationAt(x,y);
 export function terrainAt(x:number,y:number):TerrainType {
   const {coast}=active;
   if(y>=coast.water)return 'water';

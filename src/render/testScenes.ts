@@ -1,15 +1,16 @@
 /** TEST HELPERS, not production code: seeded scenes for the plan, GL and shell tests. */
 import {GameEngine,catalog,type Actor,type Kind,type OreField} from '../game/engine';
+import {IRON_VALLEY} from '../game/terrain';
 import type {Projectile} from '../game/combat';
 export {defaultCamera} from './Camera';
-import {buildTerrainVertices,type PlanParticle,type PlanScene} from './plan';
+import {buildFogHeights,buildTerrainVertices,type PlanParticle,type PlanScene} from './plan';
 
 export const kinds=Object.keys(catalog) as Kind[];
-export const staticTerrain=buildTerrainVertices();
+export const staticTerrain=buildTerrainVertices(),staticFog=buildFogHeights(IRON_VALLEY);
 export const rng=(seed:number)=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
 export const BIG_VIEW={width:1280,height:1024};
 
-export const sceneOf=(actors:readonly Actor[],extra:Partial<PlanScene>={}):PlanScene=>({actors,time:0,simulationTime:0,vision:[],shots:[],ore:[],particles:[],terrain:staticTerrain,...extra});
+export const sceneOf=(actors:readonly Actor[],extra:Partial<PlanScene>={}):PlanScene=>({actors,time:0,simulationTime:0,vision:[],shots:[],ore:[],particles:[],terrain:staticTerrain,world:IRON_VALLEY,fogHeights:staticFog,...extra});
 
 /** The opening scene as the shell draws it: seed 1, the engine's own vision and explored memory. */
 export const opening=():PlanScene=>{const e=new GameEngine({seed:1});e.revealExplored();return sceneOf(e.actors,{vision:e.visionSources,ore:e.oreFields,shots:e.projectiles,explored:(x,y)=>e.isExplored(x,y)});};

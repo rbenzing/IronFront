@@ -1,14 +1,15 @@
 import {bench,describe} from 'vitest';
 import {GameEngine,catalog,type Actor,type Kind} from '../game/engine';
 import {FramePlan,planFrame,type PlanScene} from './plan';
-import {staticTerrain} from './testScenes';
+import {staticFog,staticTerrain} from './testScenes';
+import {IRON_VALLEY} from '../game/terrain';
 
 /** 200 actors spread over the map, a tenth selected, in a 1920x1080 view at the default distance and pitch. */
 function scene():PlanScene{
  const e=new GameEngine({seed:1}),kinds=Object.keys(catalog) as Kind[],actors:Actor[]=[];
  for(let i=0;i<200;i++){const a=e.spawn(kinds[i%kinds.length],i%2?'blue':'red',40+(i*97)%1160,40+(i*61)%820);a.selected=i%10===0;a.angle=i*.37;actors.push(a);}
  e.revealExplored();
- return {actors,time:0,simulationTime:0,vision:e.visionSources,shots:[],ore:[],particles:[],terrain:staticTerrain,explored:(x,y)=>e.isExplored(x,y)};
+ return {actors,time:0,simulationTime:0,vision:e.visionSources,shots:[],ore:[],particles:[],terrain:staticTerrain,world:IRON_VALLEY,fogHeights:staticFog,explored:(x,y)=>e.isExplored(x,y)};
 }
 
 describe('planFrame',()=>{

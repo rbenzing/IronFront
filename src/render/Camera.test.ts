@@ -1,7 +1,8 @@
 import {describe,it,expect} from 'vitest';
-import {defaultCamera,newGroundPoint,newRay,screenRay,rayTerrain,screenToGround,surfaceHeight,worldToScreen,panCamera,zoomCamera,orbitCamera,clampCamera,WORLD_WIDTH,WORLD_HEIGHT,type Camera,type GroundPoint,type Ray} from './Camera';
-import {DEFAULT_DISTANCE,DEFAULT_PITCH,FAR,GROUND_MAX,GROUND_MIN,MAX_DISTANCE,MAX_PITCH,MIN_DISTANCE,MIN_PITCH,NEAR} from './cameraLimits';
-import {COAST_Y,activeTerrain,elevationAt,randomTerrain,setTerrain,terrainAt} from '../game/terrain';
+import {defaultCamera,newGroundPoint,newRay,screenRay,rayTerrain,screenToGround,surfaceHeight,worldToScreen,panCamera,zoomCamera,orbitCamera,clampCamera,type Camera,type GroundPoint,type Ray} from './Camera';
+import {DEFAULT_DISTANCE,DEFAULT_PITCH,FAR,GROUND_MAX,GROUND_MIN,MAX_DISTANCE,MAX_PITCH,MIN_DISTANCE,MIN_PITCH,NEAR,MEDIUM_LIMITS} from './cameraLimits';
+import {IRON_VALLEY,activeTerrain,elevationAt,randomTerrain,setTerrain,terrainAt} from '../game/terrain';
+const COAST_Y=IRON_VALLEY.coast.water,WORLD_WIDTH=MEDIUM_LIMITS.width,WORLD_HEIGHT=MEDIUM_LIMITS.height;
 import {buildTerrainVertices} from './plan';
 import type {ScreenPoint} from './math';
 import {referenceCamera} from './legacyFrame';

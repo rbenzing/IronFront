@@ -7,6 +7,7 @@ import {ACTOR_SNAP_DISTANCE,PROJECTILE_SNAP_DISTANCE,PosePresenter,actorPose,pro
 import {pace} from './simPacing';
 import {MoveOrders} from './moveOrders';
 import type {MoveLine} from '../render/plan';
+import type {WorldBounds} from '../game/world';
 
 /**
  * Presentation state of one game (ADR-0022): presenters for actors and shots, the player's move-order lines, the simulation time banked below one step
@@ -85,4 +86,4 @@ export class PresentedScene {
 }
 
 /** Create the WebGL 2 scene for a canvas; throws if WebGL 2 is unavailable. */
-export const openScene=(canvas:HTMLCanvasElement):PresentedScene=>new PresentedScene(meshRenderer(canvas));
+export const openScene=(canvas:HTMLCanvasElement,world?:WorldBounds):PresentedScene=>new PresentedScene(meshRenderer(canvas,world));

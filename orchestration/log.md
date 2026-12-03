@@ -221,6 +221,16 @@ gate, and one entry per framework lesson. The orchestrator is the only writer.
 - **Cost:** no review loop; one test-only follow-up.
 - **Docs:** orchestrator (module map, testing, changelog, roadmap counts).
 
+### WP-020c — The renderer and camera read the world size — accepted 2026-12-03
+
+- **By** game-developer. `cameraLimitsFor(world)`, `defaultCamera(world)` at the centre; clamp, pan, zoom and orbit take the limits; `groundHeight` in terrain.ts replaces `COAST_Y` (removed); `drawnHeight`/`rayHeight` follow the active layout's size and coast; `buildTerrainVertices(world)`, `vegetation(world)`, `shadowMatrix(sun, world)`; the fog overlay is bounded by the scene's world and reads per-cell heights cached at terrain build (`buildFogHeights`) — Medium frame planning with full fog 0.95–1.28 → 0.07–0.16 ms, Large 0.31–0.49 ms; World and App pass `engine.terrain`. Defaults are Iron Valley's constants, so a forgotten argument gives Medium; production callers are pinned by source-wiring tests.
+- **Medium oracle:** Iron Valley and two seeds' terrain and vegetation buffers and three shadow matrices byte-equal to captures on the unchanged code; plan, legacy, picking and camera tests unchanged.
+- **Orchestrator checks (no separate reviewer: oracle-backed):** three own mutants — camera limits' height taken from the width (red, 2), vegetation stopping at Medium's width (red, 2), shadow scale `max` → `min` (survived — equivalent: every size scales width and height by the same factor). Browser, on a dev server of the isolated copy with its sandbox switched to Large (scratch copy only): the map draws to 2480 × 1800 with 16 ore fields, the camera opens at (1240, 900) and clamps at the far corner (2480, 1800), a tank at (2400, 1300) is drawn and selected by a click; a new campaign afterwards is Iron Valley at Medium with the camera at (620, 450) and no leftover mesh; no application errors.
+- **Doc drift:** ADR-0025 (Accepted) names `COAST_Y` in terrain.ts as the coast's single owner; the coast now lives on the layout and `COAST_Y` is gone. The decision (one owner, in the terrain module) still holds; the symbol does not — to be restated by the next record that touches the camera.
+- **Gate:** `npm run check` exit 0 on an isolated copy of HEAD (f11e3a2) plus this package: lint clean; 1,162 tests in 60 files; long suite 96; strict build.
+- **Cost:** no review loop. An idle Python process left by the implementer (PID 35144) was not killed: the implementer's own attempt was refused by the permission classifier, and the orchestrator does not act on a sub-agent's request to do what it was denied; reported to the owner.
+- **Docs:** orchestrator (module map, testing, changelog, roadmap counts).
+
 ## Framework notes
 
 Lessons about the orchestration itself: bad assignments, contract defects,

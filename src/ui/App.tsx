@@ -102,7 +102,7 @@ export default function App(){
    <div className="battle">
     <div className="battlehead"><span><b>◈</b> THEATER MAP / {engine.sandbox?'SANDBOX':'IRON VALLEY'}</span><span>SECTOR 07 <em className={halted?'paused':''}>● {halted?'PAUSED':'LIVE SIMULATION'}</em></span></div>
     <div className="worldwrap">
-     <World key={gameId} presentation={presentation} simulationTime={engine.tick} actors={engine.visibleActors} projectiles={engine.visibleProjectiles} effects={engine.visibleEffects} visionSources={engine.visionSources} explored={(x,y)=>engine.isExplored(x,y)} oreFields={engine.oreFields.filter(f=>engine.isExplored(f.x,f.y))}
+     <World key={gameId} presentation={presentation} terrain={engine.terrain} simulationTime={engine.tick} actors={engine.visibleActors} projectiles={engine.visibleProjectiles} effects={engine.visibleEffects} visionSources={engine.visionSources} explored={(x,y)=>engine.isExplored(x,y)} oreFields={engine.oreFields.filter(f=>engine.isExplored(f.x,f.y))}
       panSpeed={options.panSpeed} zoomSpeed={options.zoomSpeed} smoothZoom={options.smoothZoom} active={menu===null}
       placement={placing?{spacing:lineKinds[placing],cost:catalog[placing].cost,check:(x,y)=>engine.placementError(placing,x,y)}:null}
       onSelect={(x,y,add,id)=>{if(id!==undefined)engine.selectById(id,add);else engine.selectAt(x,y,add);refresh(v=>v+1);}}

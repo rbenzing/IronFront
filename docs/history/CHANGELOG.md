@@ -16,6 +16,13 @@ the [roadmap](../roadmap.md).
 
 ---
 
+## Unreleased — the renderer and camera read the world size
+
+- **No visible change on today's maps.** The camera's bounds and opening pose, the terrain mesh, trees, the fog overlay, the shadow's extent and the drawn ground all follow the map's size and coast. A Large sandbox (2480 × 1800) draws to its edges, the camera opens at its centre and pans to its corners, and a unit at its far side can be selected — checked in a browser. The menu choice of size comes in a later package.
+- **Faster fog:** the fog overlay now reads ground heights cached when the terrain is built: planning a frame with the whole map in fog fell from about 1 ms to about 0.1 ms on today's map, and is about 0.4 ms on a Large one.
+- **Limit:** at the farthest zoom the camera no longer shows a whole Large map, and there is no minimap yet (owner question D14).
+- **Validation:** today's map renders identically (terrain, trees and shadow buffers byte-equal to captures before the change; the plan, picking and camera tests unchanged). `npm run check` exits 0 on an isolated copy of the committed source plus this change: lint clean, 1,162 tests in 60 files, the long suite 96 tests in 6 files, strict build.
+
 ## Unreleased — the simulation reads the world size
 
 - **No visible change yet.** The simulation takes the map's width, height and coast from its terrain layout instead of fixed numbers: map bounds, the coast rules for ground units, ships and the naval yard, move-order limits, the fog grid, the path grid, sandbox ore fields and sandbox vision all follow the size. A Large or X-Large sandbox can now be created and played in the simulation; the renderer and the menu choice follow in later packages.
