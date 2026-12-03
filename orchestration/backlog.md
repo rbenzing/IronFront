@@ -135,6 +135,7 @@ it importing `src/ui/` or React. After WP-046, packages on disjoint
 | WP-045 | [E1] The projection is one matrix shared by the shader, `projectPoint` and picking; no visible change | game-developer | RENDER, `Camera.ts`, `MeshPicking.ts` | — | accepted |
 | WP-046 | [E2] Pure frame plan, GL executor, draw and triangle counters with budget tests; no visible change | game-developer | RENDER | WP-045 | accepted |
 | WP-047 | [E3] Perspective orbit camera with ray-based selection, placement and picking (architecture gate; camera ADR) | game-developer | RENDER, `Camera.ts`, `World.tsx`, `MeshPicking.ts`, `MeshLOD.ts` | WP-046 | in-progress |
+| WP-058 | Migrate the renderer from WebGL 2 to WebGPU (owner's instruction, 2026-12-03). Design first: what moves (the GL layer, the shaders from GLSL to WGSL, the recording test double), browser and test-runner support, whether any fallback is kept, and the order against the remaining engine packages. Then implementation packages decomposed from the design. Supersedes ADR-0004 and the "no WebGPU backend" line of ADR-0023 | architect-reviewer (design), game-developer | RENDER | WP-047 | ready (design) |
 | WP-048 | [E5] Asset pipeline: hand-written GLB parser, asset manifest with licence and budget checks in the gate, `npm run assets` building a first Blender-scripted model | tooling-engineer | PKG, new `src/render/glb*`, `assets/`, `tools/` | WP-042 | in-progress |
 | WP-049 | [E6] Loaded models drawn and picked: node hierarchy, matrix instances, ray picking; one tank, procedural fallback elsewhere | game-developer | RENDER, `MeshPicking.ts` | WP-047, WP-048 | blocked |
 | WP-050 | [E7] Textured materials, tone mapping, water | game-developer | RENDER | WP-023, WP-049 | blocked |
@@ -143,6 +144,12 @@ it importing `src/ui/` or React. After WP-046, packages on disjoint
 | WP-053 | [E11] Props per chunk: vegetation, city buildings | game-developer | RENDER | WP-049, WP-043 | blocked |
 | WP-054 | [E12] Skinned infantry | game-developer | RENDER | WP-049 | blocked |
 | WP-055 | [E13] Roster conversion by domain; delete the procedural kinds it replaces | game-developer | `assets/`, `EquipmentMeshes.ts` | WP-050 | blocked |
+
+**Order after the camera:** WP-058 (WebGPU) goes before the packages that add
+shader and GPU code — chunked terrain (WP-023), loaded models (WP-049),
+materials (WP-050), cascaded shadows (WP-051) — so they are written once, for
+the backend the game will ship on. Only `src/render/gl.ts`, the two shaders
+and the recording context are backend-specific today.
 
 WP-023 is the design's E4 (chunked terrain on a height source, after WP-047)
 and WP-014 its E9 (fog texture).
@@ -154,6 +161,7 @@ and WP-014 its E9 (fog texture).
 | P1 | "Move to hand written 3d engine." | The game stays in the browser on native WebGL 2 with no rendering library ([ADR-0004](../docs/adr/0004-the-battlefield-renders-only-in-native-webgl2.md) stands); the renderer grows into a full 3D engine written in this repository. No Unity, Unreal or three.js |
 | P2 | "Find free models or model off images/existing models using agents." | Loaded models replace procedural-only meshes (supersedes ADR-0005). Every asset has a licence that permits use and redistribution, recorded with source, author and licence; nothing is taken from another game. Reference images and existing models guide agent modelling; they are not copied |
 | P3 | Cities are not player-built: "they would be generated into the landscape so that can be explored and destroyed." | Cities are neutral map features with no civilian economy. Units move through the streets, fog reveals them, buildings are destructible. Entering or garrisoning buildings is not assumed |
+| P4 | "Another task can be to migrate to WebGPU for more 3d rendered Z position camera." (2026-12-03) | The renderer moves from WebGL 2 to WebGPU as a scheduled task (WP-058), after the perspective camera lands. Read as a migration, not a second backend: one renderer, still hand-written, no rendering library. The 3D camera with height and tilt does not depend on it — WP-047 builds that on WebGL 2 now. Open until the design answers it: whether players on browsers without WebGPU get a fallback or a clear "not supported" message |
 
 ## Needs a human decision
 
