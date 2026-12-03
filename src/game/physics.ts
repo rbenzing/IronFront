@@ -37,13 +37,19 @@ export function integrateMotion(state:MotionState,target:{x:number;y:number},max
   const dx=target.x-state.x,dy=target.y-state.y,distance=Math.hypot(dx,dy);
   if(distance<1.5)return {...state,x:target.x,y:target.y,velocity:0};
   const model=mobilityFor(kind),desired=Math.atan2(dy,dx);
-  let delta=((desired-state.angle+Math.PI*3)%(Math.PI*2))-Math.PI;
+  // Shortest signed turn. (The old modulo form went wrong, and turned the long way round, once the unit's angle had wound far from zero.)
+  let delta=Math.atan2(Math.sin(desired-state.angle),Math.cos(desired-state.angle));
   const headingError=Math.abs(delta);
   const maxTurn=model.turnRate*dt;
   delta=Math.max(-maxTurn,Math.min(maxTurn,delta));
   const angle=state.angle+delta;
   const alignment=Math.max(0,Math.cos(Math.min(Math.PI/2,headingError)));
-  const desiredSpeed=Math.min(maxSpeed,Math.sqrt(2*model.acceleration*distance))*Math.max(.18,alignment*model.turnSpeedFactor+(1-model.turnSpeedFactor));
+  // A unit turning at turnRate while moving at v follows a circle of radius v / turnRate, and a point inside that circle is unreachable
+  // (the unit circles it for ever). A point at bearing error h and distance d is outside the circle when d >= 2 r sin(h), so cap the speed
+  // at turnRate * d / (2 sin h), taking sin h as 1 once the point is abeam or behind. Continuous in h, d and v; no cap when the
+  // waypoint is dead ahead, and a crawl only when it is close and well off to the side.
+  const sideways=Math.sin(Math.min(headingError,Math.PI/2)),turnCap=sideways>1e-3?model.turnRate*distance/(2*sideways):Infinity;
+  const desiredSpeed=Math.min(turnCap,Math.min(maxSpeed,Math.sqrt(2*model.acceleration*distance))*Math.max(.18,alignment*model.turnSpeedFactor+(1-model.turnSpeedFactor)));
   const velocity=state.velocity<desiredSpeed?Math.min(desiredSpeed,state.velocity+model.acceleration*dt):Math.max(desiredSpeed,state.velocity-model.acceleration*dt*1.7);
   const travel=Math.min(distance,velocity*dt);
   return {x:state.x+Math.cos(angle)*travel,y:state.y+Math.sin(angle)*travel,angle,velocity:travel>=distance-0.5?0:velocity};

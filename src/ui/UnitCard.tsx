@@ -1,4 +1,4 @@
-import {catalog,type Actor,type GameEngine} from '../game/engine';
+import {catalog,HARVESTER_CAPACITY,isHarvesterFull,type Actor,type GameEngine} from '../game/engine';
 import {rankInfo,careerDomain} from '../game/progression';
 import {platformFor} from '../game/platforms';
 import {mobilityFor} from '../game/physics';
@@ -35,7 +35,7 @@ export default function UnitCard({actor:a,engine}:{actor:Actor;engine:GameEngine
    <small className="careerline medals">{a.career.medals.slice(0,3).join(' · ')||'NO DECORATIONS EARNED'}</small>
    <small className="careerline">SYSTEMS · ENGINE {Math.round(a.engineCondition*100)}% · MOBILITY {Math.round(a.mobilityCondition*100)}% · WEAPON {Math.round(a.weaponCondition*100)}% · SENSORS {Math.round(a.sensorCondition*100)}%{a.fireLevel>0?` · FIRE ${Math.round(a.fireLevel*100)}%`:''}</small>
    {(a.kind==='supplyTruck'||a.kind==='recoveryVehicle')&&<small className="careerline">FIELD STORES {Math.floor(a.cargo)} / {a.kind==='supplyTruck'?300:240}</small>}
-   {a.kind==='harvester'&&<small className="careerline">ORE CARGO {Math.floor(a.cargo)} / 100 · FIELD {engine.oreFields.find(f=>f.id===a.oreFieldId)?.remaining.toFixed(0)??'SEARCHING'}</small>}
+   {a.kind==='harvester'&&<small className="careerline">ORE CARGO {isHarvesterFull(a.cargo)?HARVESTER_CAPACITY:Math.floor(a.cargo)} / {HARVESTER_CAPACITY} · FIELD {engine.oreFields.find(f=>f.id===a.oreFieldId)?.remaining.toFixed(0)??'SEARCHING'}</small>}
    {catalog[a.kind].domain==='aircraft'&&<small className="careerline">FUEL {Math.round(a.fuel)}% · GUN AMMO {Math.floor(a.ammo)} / {a.maxAmmo} · STORES {Math.floor(a.secondaryAmmo)} / {a.maxSecondaryAmmo}</small>}
    {['apc','transport','landingCraft'].includes(a.kind)&&<small className="careerline">SQUAD SLOTS {a.cargoIds.length} / {a.kind==='apc'?1:a.kind==='transport'?4:50}</small>}
    <div className="careerstats"><span>DMG <b>{Math.round(rank.damage*100)}%</b></span><span>ARMOR <b>{Math.round(rank.armor*100)}%</b></span><span>AGGRO <b>{Math.round(a.career.aggression)}%</b></span><span>ACCURACY <b>{Math.round(a.career.accuracy)}%</b></span></div>

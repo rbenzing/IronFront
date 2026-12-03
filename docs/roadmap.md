@@ -44,13 +44,13 @@ Multiplayer is not part of this target; the opponent is the computer.
 The milestone order and the questions that still need the owner's decision are kept in
 [orchestration/backlog.md](../orchestration/backlog.md).
 
-## Status — 2026-12-01
+## Status — 2026-12-03
 
 | Check | Result |
 |---|---|
-| `npm run check` (2026-12-01) | exits 0. Runs `npm run lint`, `npm test`, `npm run test:long`, the strict type check and the production bundle |
-| `npm test` (Vitest 3, fast suite) | **325 tests in 42 files, all passing**, about 10 s. Excludes the long battle |
-| `npm run test:long` (long-battle harness, `src/game/longBattle.test.ts`) | **66 tests in 1 file, all passing**, about 75–100 s. One of them is an expected failure (`it.fails`): the seed-5 stuck invariant, where a harvester circles a waypoint (known issues below) |
+| `npm run check` (2026-12-03) | exits 0. Runs `npm run lint`, `npm test`, `npm run test:long`, the strict type check and the production bundle |
+| `npm test` (Vitest 3, fast suite) | **358 tests in 43 files, all passing**, about 10 s. Excludes the long battle |
+| `npm run test:long` (long-battle harness, `src/game/longBattle.test.ts`) | **66 tests in 1 file, all passing**, about 75–100 s |
 | `npm run bench` (engine step benchmark, not part of the gate) | runs, about 70 s. Measurements are in the [performance log](../orchestration/performance.md) |
 | Strict type check (`tsc -b`) | passes |
 | Production bundle (`vite build`) | builds |
@@ -71,9 +71,8 @@ plan.
 | Issue | Where |
 |---|---|
 | **The enemy builds an army too slowly to threaten.** Its economy now works (it owns a refinery and harvester by about 42 simulated seconds and earns roughly 200 credits per 35 s), but its build order buys a repair depot, supply truck and recovery vehicle before any combat unit, so its first new fighting vehicle is queued about 7.6 minutes in. With the player's units no longer jammed, the player's army now destroys the enemy's tank and factory early in long battles (seed 1: tank dead by step 2,250, factory gone by step 2,500), and the enemy ends those battles with 0 or 1 units. If it loses its harvester while holding 620–849 credits it spends them on one Stryker and never rebuilds income. A planner worth fighting is outstanding work, not a small fix. | `engine.ts` `planEnemy` |
-| **Units circle a waypoint for ever.** A vehicle whose turning circle is wider than the waypoint arrival tolerance orbits the waypoint and never finishes its order. Of 704 lone main-battle-tank moves starting 4–14 units from their next waypoint, 393 never finish; of 704 harvester moves, 20; for light tanks and rifles, none. Reproduce: a main battle tank at (752, 350), facing angle 0, ordered to (700, 350). The seed-5 long-battle run records it as an expected failure (`it.fails`). These units are never refused a step, so the blocked-unit rule does not see them. | `engine.ts` movement, `physics.ts` turn limit |
-| **A full harvester may not deliver.** Floating-point residue leaves cargo at 99.99999999998, which fails the `cargo>=100` test, so the harvester drives back to the ore field to mine nothing. Reproduce: a harvester with cargo at 99.99999999998 is not treated as full and drives back to the ore field. | `engine.ts` harvester delivery |
 | **Blocked units can loop or clip structures.** A harvester enclosed by idle units gives up its order, re-issues it, and gives up again, with no message. A straight path leg can graze a structure's exclusion circle, because the path search tests cell centres only; back-off gets the unit out of that contact. | `engine.ts` `refused`, `findPath` |
+| **Ships overshoot near the shore.** A ship ordered at full speed to a point close to the shore overshoots, is re-planned, and stops at a path-grid node instead of the exact point. | `engine.ts` movement, `findPath` |
 | **Re-pathing performance cliff.** When units jam, blocked-unit re-pathing (dynamic A*, whose per-cell blocked test scans all actors) makes 1,000 steps cost about 37 s, against about 0.5 s without the jam, at roughly 29 actors on seed 7 of the long-battle harness. | `engine.ts` `findPath` and the blocked-cell test |
 | **A save taken while a structure is awaiting placement loses its credits. Reproduced.** `buy('power')` leaves 2,850 credits and a pending placement; after save and restore the placement is gone and the credits are not refunded. | `engine.ts` `serialize`, `restore`, placement |
 | **Pontoon bridges do nothing.** They can be built, but ground units still cannot enter water. Engineers are described as repairing bridges; that does not exist either. | `engine.ts` `cellBlocked`, catalog |

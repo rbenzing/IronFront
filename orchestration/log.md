@@ -144,6 +144,17 @@ gate, and one entry per framework lesson. The orchestrator is the only writer.
 - **ADR-0023** becomes Accepted. `.claude/rules/presentation.md` rewritten for the two folders.
 - **Docs:** documentation-engineer.
 
+### WP-035 (with WP-036) — Units do not circle a waypoint for ever; a full harvester delivers — accepted 2026-12-03
+
+- **By** game-developer; one remediation (R1). Two causes in `integrateMotion` (`physics.ts`): the heading error was not wrapped, so a heading wound more than one and a half turns from the wanted direction turned the long way round for ever (now `atan2(sin d, cos d)`); and a waypoint inside the turning circle cannot be reached at speed (now a speed cap `turnRate × distance / (2 × sideways)`, none dead ahead). WP-036: `isHarvesterFull(cargo)` with `CARGO_EPSILON = 1e-6` against the exported `HARVESTER_CAPACITY`; the unit card shows a full load as "100 / 100".
+- **Code review (code-reviewer): pass-with-notes.** Maths correct; 90,000 seeded starts all arrive. Straight trips change 0.0%. **Bends are slower, a disclosed gameplay change:** a real 14-hop route, scout +8.3%, light tank +7%; a zig-zag of 90° bends, harvester +26.1%. Aircraft improved.
+- **QA (qa-expert): pass-with-notes.** Lone moves 4–14 units from the waypoint that never finish, of 704: main battle tank 337 → 0, harvester 408 → 0. Arrivals up for tanks and every ship; group moves no worse; the seed-5 give-ups are ordinary jams; cargo delivers; no visible jump; determinism holds. New open issue recorded in the roadmap: a ship at full speed near the shore overshoots and stops on a path-grid node.
+- **R1** closed all seven notes: aircraft in the arrival tests, three cornering tests that pin the cap's tuning, the dead mining clamp removed, the unit card.
+- **Orchestrator checks:** three mutants on the final tree, all red — cap twice as loose (8 tests red), cap removed (16), cargo epsilon 0.5 (1). Golden hashes in `determinism.test.ts` re-recorded for the changed motion, as the contract allowed. `KNOWN_DEFECTS` in the long battle is empty: no expected failure remains.
+- **Gate:** `npm run check` exit 0 on an isolated copy of the committed source (no code commit since WP-046) plus this package: lint clean; 358 tests in 43 files (8.1 s); long battle 66 of 66; strict build. Benchmarks alternated with the previous commit (`performance.md`): no difference to 100 units; 200 units 16–23% slower inside a ±30% spread, to be watched.
+- **Honest limit:** no test fails when an aircraft's turn rate or acceleration alone is changed.
+- **Docs:** documentation-engineer (roadmap status and known issues, changelog, mobility page "Cornering", economy page, testing page). The earlier changelog entry that says units can still circle is history and stays as written.
+
 ## Framework notes
 
 Lessons about the orchestration itself: bad assignments, contract defects,

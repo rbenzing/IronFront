@@ -64,6 +64,10 @@ A harvester works on its own:
    load at **2 credits per ore** (a full load is 200 credits).
 4. When a field empties, it searches for another.
 
+A harvester's capacity is 100 ore (`HARVESTER_CAPACITY` in
+[engine.ts](../../src/game/engine.ts)). A load within a rounding error of
+capacity counts as full, so it delivers rather than driving back to mine.
+
 Red harvesters feed the enemy budget the same way. Harvester cargo, the
 assigned field, return state and depletion are all saved.
 

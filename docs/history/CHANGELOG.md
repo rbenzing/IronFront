@@ -16,6 +16,51 @@ the [roadmap](../roadmap.md).
 
 ---
 
+## Unreleased — units arrive instead of circling
+
+- **Arrival:** a vehicle or aircraft ordered to a point it cannot turn onto
+  used to orbit that point for ever. Units now arrive. This covers ships and
+  aircraft as well as ground units.
+- **Harvesters with a full load deliver.** A harvester whose load was a rounding
+  error short of full used to drive back to the ore field to mine nothing. It
+  now delivers, and the unit card shows a full load as "100 / 100".
+- **Units slow down for bends.** A unit now slows as it nears a waypoint it has
+  to turn sharply to reach, so it is never inside its own turning circle. This
+  is a gameplay change. On a real 14-hop route with four bends a scout takes 8.3%
+  longer (20.4 s → 22.1 s), a light tank 7%, a flak vehicle 6%, and a supply truck
+  5%. On a zig-zag of 90° bends a harvester and a recovery vehicle take 26% longer
+  (35.00 s → 44.15 s). Straight trips are unchanged.
+- **Cause, in short:** the heading error wrapped the long way round once a unit's
+  heading had wound more than one and a half turns from the direction it wanted,
+  so it circled indefinitely. A waypoint inside the turning circle could never be
+  reached at full speed, so the speed cap now keeps the waypoint outside it.
+- **Validation:**
+  - Lone moves starting 4–14 units from the next waypoint that never finished, of
+    704 per kind: main battle tank 337 → 0, harvester 408 → 0. Light tank, rifle
+    squad and destroyer were 0 → 0. On the old engine 13 of the 25 mobile ground
+    and naval kinds failed the new arrival test, and so did the fighter, bomber and
+    gunship. None fails now.
+  - 300 seeded orders of 50–600 units per kind, arrivals within 120 s, old → new:
+    main battle tank 293 → 300, artillery 269 → 300, recovery vehicle 274 → 300,
+    destroyer 244 → 300, submarine 211 → 300, cruiser 67 → 300, carrier 66 → 300,
+    landing craft 200 → 300. Main battle tank median trip 15.3 s → 13.05 s, worst
+    81.3 s → 33.7 s.
+  - Harvester-only run of 20 minutes: 27 → 28 deliveries (5,400 → 5,600 credits).
+  - Long battle, credits the player earned, old → new: seed 1 5,400 → 5,400; seed 5
+    4,800 → 5,800; seed 3 funded 2,600 → 3,200. Orders dropped by the blocked-unit
+    give-up: 3, 2, 1 → 4, 7, 0.
+  - Largest single-step displacement of a unit in a long battle 4.98 → 5.26 units,
+    and largest heading change per step 0.140 rad in both: no visible jump.
+  - `npm test`: 358 tests in 43 files, including the new `src/game/arrival.test.ts`.
+    `npm run test:long`: 66 tests, all passing, none an expected failure. Lint
+    clean and strict build pass.
+  - Benchmark, alternated with the previous commit (mean ms per step at 24 / 50 /
+    100 / 200 mobile units): previous 1.92 / 8.02 / 23.73 / 101.78 and 1.87 / 10.15
+    / 28.84 / 118.39; with the change 1.96 / 7.51 / 23.49 / 124.87 and 2.14 / 9.64
+    / 27.32 / 137.87. No difference up to 100 units. At 200 units the change is
+    16–23% slower in both pairs, inside that size's ±30% spread, and is being
+    watched.
+
 ## Unreleased — the renderer is split into a frame plan and a GL layer
 
 - **No visible change.** The battlefield draws the same picture as before. The

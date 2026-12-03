@@ -212,7 +212,7 @@ describe('deterministic engine (ADR-0021)',()=>{
    // The turret turns to the chosen target: toward the first spawned, not the second.
    expect(shooter.turretAngle).toBe(Math.atan2(firstY-300,0));
   });
-  it('dense bench scenario, 12 per team',()=>{expect(run(buildScenario(12))).toEqual(['4dc2c6c3','2c379e37','bd5e6b6e','d8843f94']);});
-  it('sparse scenario: armies far apart, some units approaching',()=>{expect(run(sparse())).toEqual(['f2615a7f','8d4ff003','74f7019d','969f8ab3']);});
+  it('dense bench scenario, 12 per team',()=>{expect(run(buildScenario(12))).toEqual(['9fb83634','472713eb','61acbe7b','4d2e76d2']);});
+  it('sparse scenario: armies far apart, some units approaching',()=>{expect(run(sparse())).toEqual(['20e55945','584ebd0d','57eb226d','b5260d87']);});
  });
 });

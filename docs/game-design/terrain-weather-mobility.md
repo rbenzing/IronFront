@@ -103,6 +103,17 @@ proportion to how far they are from facing their waypoint (to the last column at
 acceleration). The reverse ratio is defined but units
 do not currently drive in reverse.
 
+**Cornering.** A unit turning at its turn rate while moving follows a circle,
+and a waypoint inside that circle could never be reached. So near a waypoint
+the speed is also capped so that the waypoint lies outside the turning circle.
+There is no cap when the waypoint is dead ahead. Otherwise the cap falls as the
+waypoint moves to the side, and is smallest when it is close and well off to the
+side. Units therefore slow for bends, and a route with sharp turns takes longer
+than a straight one of the same length. Straight-line trip times are unchanged.
+The code in `integrateMotion` ([physics.ts](../../src/game/physics.ts)) is the
+authority for the exact cap; a unit also snaps onto its waypoint once it is
+within a short distance of it.
+
 The final speed cap is:
 `catalog speed × terrain × road × slope × ride × weather × engine damage × mobility damage`,
 and zero for a vehicle out of fuel. See [combat](combat.md#subsystem-damage-and-fire)
@@ -131,8 +142,8 @@ travel. The numbers are in the code ([engine.ts](../../src/game/engine.ts)):
   step covering at least half the unit's reference speed pays back blocked time.
   Reaching the destination, or any change to the order, clears it.
 
-Some vehicles still circle a waypoint and never finish; see the
-[roadmap](../roadmap.md).
+Blocked-unit cases that remain open, and a ship that overshoots near the shore,
+are listed in the [roadmap](../roadmap.md).
 
 ## Group orders and formations
 

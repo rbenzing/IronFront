@@ -34,11 +34,21 @@ budget table grows when WP-024 defines the target map and army sizes.
 | 2026-12-01 | WP-033, busy machine | 2.70 | 9.44 | 25.10 | 146.20 | orchestrator |
 | 2026-12-01 | WP-045 (before WP-033), busy machine | 2.34 | 10.07 | 39.88 | 133.56 | orchestrator, second pair |
 | 2026-12-01 | WP-033, busy machine | 1.96 | 13.83 | 30.35 | 158.88 | orchestrator |
+| 2026-12-03 | WP-046 (before WP-035) | 1.92 | 8.02 | 23.73 | 101.78 | orchestrator, alternated with the next row |
+| 2026-12-03 | WP-035 | 1.96 | 7.51 | 23.49 | 124.87 | orchestrator |
+| 2026-12-03 | WP-046 (before WP-035) | 1.87 | 10.15 | 28.84 | 118.39 | orchestrator, second pair |
+| 2026-12-03 | WP-035 | 2.14 | 9.64 | 27.32 | 137.87 | orchestrator |
 
 The four busy-machine rows were taken while other agents ran tests, so they
 read higher than the quiet rows above and are comparable only within each
 pair. WP-033 shows no difference beyond that spread. It also cut dynamic path
 searches in a harvester jam from 314 to 15 (code review, 4,000 steps).
+
+WP-035 (cornering speed cap) shows no difference up to 100 units. At 200 units
+it is 16–23% slower in both pairs — inside that size's ±30% spread, but the
+same direction twice, so it is **to be watched**: units that used to orbit now
+arrive and do other work, and slower cornering keeps units in contact longer.
+Re-measure when WP-034 (re-pathing cliff) changes the 200-unit row.
 
 ## Rendering measurements
 

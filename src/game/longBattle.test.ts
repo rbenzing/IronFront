@@ -232,10 +232,9 @@ const INVARIANTS:[name:string,label:string][]=[
 
 /**
  * Known defects, asserted as expected failures so the gate stays green and turns red the moment one is fixed (then delete the entry).
- * Seed 5, stuck: a harvester circles a waypoint that lies inside its turning circle and never arrives (roadmap known issues: units
- * circle a waypoint). It is never refused a step, so the blocked-unit rule cannot see it.
+ * Keyed `${seed}[f]:${invariant}`. None at the moment.
  */
-const KNOWN_DEFECTS=new Set<string>(['5:stuck']);
+const KNOWN_DEFECTS=new Set<string>();
 /** One battle is about 30 s of wall time. */
 const TIMEOUT_MS=120_000;
 describe.each(CONFIGS)('long battle, seed $seed (funded enemy: $fundedEnemy, $steps steps)',{timeout:TIMEOUT_MS},(config)=>{
