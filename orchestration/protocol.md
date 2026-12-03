@@ -98,8 +98,9 @@ Rules for a review:
 
 - **Write the report to disk first.** Create
   `orchestration/reviews/WP-NNN-<gate>.md` (that one new file only; never edit
-  another file under `orchestration/`) and append each finding as you reach
-  it, so an interrupted run leaves a partial report. Then hand back the same
+  another file under `orchestration/`) **before anything else** — with your
+  plan and, once you have it, the baseline run — and append each finding as you
+  reach it, so a run interrupted even during set-up leaves a partial report. Then hand back the same
   text. An agent without a write tool redirects its output to that path.
 - **Mutate in a copy, never in the shared tree.** Copy `src` and the config
   files to a new folder under `TEMP`, link `node_modules` with a junction
