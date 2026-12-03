@@ -240,6 +240,15 @@ gate, and one entry per framework lesson. The orchestrator is the only writer.
 - **Cost:** no review loop.
 - **Docs:** orchestrator (module map, testing, changelog, roadmap counts). ADR-0004's quoted "Enable WebGL 2 and reload" text is history and stays; the WebGPU record supersedes it at the cutover.
 
+### WP-020d — Evidence at Large (simulation half) — accepted 2026-12-03
+
+- **By** game-developer. `buildScenario(perTeam, {size, gap})` builds a sized sandbox (random terrain from `BENCH_SEED`, no HQs, no red AI) with the armies `gap` apart, each unit ordered through the engine's planner to the Medium formation; `countPathSearches`; `src/game/large.bench.ts` alternates Medium and Large. Medium scenarios are unchanged (initial-save hashes captured on the unchanged code match). Found on the way: a scenario must `setTerrain` its layout, or a Large engine plays on Iron Valley's water.
+- **Verdict: FAIL — Large not offered.** Table and profile in performance.md. 100 units at Large: p95 159–308 ms against 50; 200 units: steps up to 9.5 s. Medium also misses the p95 at 100 units, so the remedy is the pathfinder, not the map: WP-034 promoted and started; WP-065 accepted with Medium only offered, and Large switched on by one constant when WP-034's re-run passes.
+- **Orchestrator checks (no separate reviewer: test scaffolding, no production code):** three own mutants in the gate copy, all red — no `setTerrain` (3), start position ignoring the gap (3), no march order (2); a control run green.
+- **Gate:** `npm run check` exit 0 on an isolated copy of HEAD (d581e20) plus this package: lint clean; 1,187 tests in 63 files; long suite 96; strict build. Two of the new tests take 0.3–0.5 s; watched against the fast-suite budget.
+- **Cost:** no review loop. Measurement on a busy machine (46 node processes); the verdict holds at any plausible spread (p95 3–6× over), so no quiet re-measure before deciding; one is due with WP-034.
+- **Docs:** orchestrator (performance, changelog, roadmap counts).
+
 ## Framework notes
 
 Lessons about the orchestration itself: bad assignments, contract defects,

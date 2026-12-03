@@ -16,6 +16,11 @@ the [roadmap](../roadmap.md).
 
 ---
 
+## Unreleased — a Large-map benchmark
+
+- **No change in play.** `buildScenario` can build a sandbox of any size with the armies starting apart, and `src/game/large.bench.ts` times Medium against Large. Its finding: Large is not yet fast enough to offer (long single-step freezes once 100 or more units jam), and the cause is path re-planning (WP-034). The map-size choice waits for that fix.
+- **Validation:** `npm run check` exits 0 on an isolated copy of the committed source plus this change: lint clean, 1,187 tests in 63 files, the long suite 96 tests in 6 files, strict build.
+
 ## Unreleased — the renderer opens through a backend seam (first WebGPU step)
 
 - **No visible change.** The frame plan is executed through a `FrameExecutor` interface (`src/render/backend.ts`), and opening the renderer is asynchronous, as a WebGPU device will need. The game still draws through WebGL 2; the WebGPU executor comes next (WP-060), and WebGL is removed at the cutover (owner decision: WebGPU only).

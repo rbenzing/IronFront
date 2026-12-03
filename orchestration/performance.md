@@ -50,6 +50,18 @@ same direction twice, so it is **to be watched**: units that used to orbit now
 arrive and do other work, and slower cornering keeps units in contact longer.
 Re-measure when WP-034 (re-pathing cliff) changes the 200-unit row.
 
+## Large map — mean / p95 ms per `step()` (WP-020d)
+
+`src/game/large.bench.ts`: Medium (the campaign scenario) and Large (a 2480 × 1800 sandbox, armies starting 1,200 apart and marching to the same formation) alternated, 700 steps each, 3 pairs, on a shared, busy machine (absolute numbers ±50%; the Large-versus-Medium direction was stable). Measured by game-developer, 2026-12-03.
+
+| Units | Medium mean / p95 | Large mean / p95 | Large max step | Large dynamic path searches |
+|---|---|---|---|---|
+| 50 | 11.5–15.0 / 52–57 | 12.2–13.8 / 4–19 | 1.4–2.1 s | 79 |
+| 100 | 24.4–38.5 / 93–181 | 25.3–46.6 / 159–308 | 1.2–2.6 s | 241 |
+| 200 | 73.9–84.7 / 294–341 | 177–180 / 982–1,112 | 8.1–9.5 s | 584 |
+
+**Verdict: Large is not offered yet.** The gate set for offering it (100 units: mean ≤ 25 ms, p95 ≤ 50 ms) fails on p95 by 3–6× in every pair, and at 200 units single steps freeze for up to 9.5 s. Medium misses the same p95 at 100 units. A CPU profile (Large, 100 units) puts about two thirds of the time in `findPath`'s dynamic blocked check: one `actors.some` with an object spread per expanded node, so a re-plan in a jam is O(nodes × actors) and can search every cell. That is WP-034; the gate is re-run when it lands. The frame half of the gate (200 units at Large within 8.3 ms) was not measured, since the simulation half decides.
+
 ## Rendering measurements
 
 Browser, old and new renderer in one page, `draw` followed by `gl.finish()`,
