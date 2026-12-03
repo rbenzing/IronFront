@@ -34,7 +34,7 @@ The owner settled three questions about this target on 2026-12-01:
 |---|---|---|
 | A large landscape map | One 1240 × 900 map; the world size is a constant shared by camera, terrain and renderer; perspective orbit camera | World size as data, terrain and rendering in chunks, a spatial index, pathfinding that scales, fog at scale |
 | A computer opponent worth fighting | A fixed build order that sends vehicles at the HQ | A strategic economy, a tactical planner, difficulty levels |
-| Cities and roads | Roads, walls and conduits as line infrastructure; no civilian structures | A road network the simulation routes on; seeded generation of cities into the landscape; destructible city buildings |
+| Cities and roads | Roads, walls and conduits as line infrastructure; no civilian structures. A city generator exists (`src/game/city.ts`) but the game does not use it yet | A road network the simulation routes on; seeded generation of cities into the landscape; destructible city buildings |
 | A modern 2020+ roster | 48 types, many modelled on named platforms; carrier and submarine roles incomplete | Roster audit by era; the missing roles |
 | Visual quality of a current 3D title | Procedural geometry ([ADR-0005](adr/0005-equipment-meshes-are-procedural-game-scale-geometry-from-public-dimensions.md)) in a hand-written WebGL 2 renderer ([ADR-0004](adr/0004-the-battlefield-renders-only-in-native-webgl2.md)). The asset pipeline (GLB parser, manifest, gate, budgets) is built; no model is drawn in the game yet | The largest gap: the rest of the 3D engine (camera, terrain, model loading into the renderer, materials, lighting) and the licence-cleared models that will fill it |
 | Release-grade stability | A prototype: the live loop runs a fixed-step, seeded simulation that is reproducible on one build and one JavaScript engine; a long-battle harness, an engine benchmark and performance budgets exist; the 200-unit step budget is not met; browser checks are ad hoc; no CI | The engineering items below |
@@ -49,8 +49,8 @@ The milestone order and the questions that still need the owner's decision are k
 | Check | Result |
 |---|---|
 | `npm run check` (2026-12-03) | exits 0. Runs `npm run lint`, `npm test`, `npm run test:long`, the strict type check and the production bundle |
-| `npm test` (Vitest 3, fast suite) | **1,036 tests in 53 files, all passing**, about 8 s. Excludes the long suite (`*.long.test.*`). Includes the asset gate, which `npm run check` runs through `tools/assets/manifest.test.mjs` |
-| `npm run test:long` (long suite: the long-battle harness `src/game/longBattle.test.ts` plus the exhaustive arrival, economy and parser-fuzz proofs in `*.long.test.*`) | **91 tests in 4 files, all passing**, about 55 s |
+| `npm test` (Vitest 3, fast suite) | **1,085 tests in 54 files, all passing**, about 8–11 s depending on machine load. Excludes the long suite (`*.long.test.*`). Includes the asset gate, which `npm run check` runs through `tools/assets/manifest.test.mjs` |
+| `npm run test:long` (long suite: the long-battle harness `src/game/longBattle.test.ts` plus the exhaustive arrival, economy and parser-fuzz proofs in `*.long.test.*`) | **95 tests in 5 files, all passing**, about 70 s |
 | `npm run bench` (engine step benchmark, not part of the gate) | runs, about 70 s. Measurements are in the [performance log](../orchestration/performance.md) |
 | Strict type check (`tsc -b`) | passes |
 | Production bundle (`vite build`) | builds |

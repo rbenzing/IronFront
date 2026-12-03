@@ -192,6 +192,16 @@ gate, and one entry per framework lesson. The orchestrator is the only writer.
 - **Gate:** `npm run check` exit 0 on an isolated copy of HEAD (163abb4) plus this package: lint clean; 1,036 tests in 53 files (7.8 s); long suite 91; strict build.
 - **Docs:** orchestrator (module map, testing, changelog, roadmap counts).
 
+### WP-056 — [C1] City generator — accepted 2026-12-03
+
+- **By** game-developer; four rounds (R1 interface amendment: `CityPlan` width/height and an O(1) `buildingAt`; R2; R2b test move; R3 narrowed). Pure `src/game/city.ts` under the WP-043 C1 interface: own seed-derived stream per site, injected samplers only, buildings on lots by class, streets on the pitch lattice, occupancy grid, links by breadth-first search from each city's ring to the nearest street of any earlier network, one-cell edge margin, refusals for parameters that cannot build (pitch < 3 cells) and for grids too large to allocate. Not used by the game yet.
+- **Code review 1: fail** — degenerate buildings for pitch < 3 × cell; cities left unjoined when an L-shaped link crossed a city (13–18 networks on flat worlds); slope limit untested; 21 surviving mutants. **Code review 2: fail** — a city linked only to its single nearest earlier city, so a river or moat left reachable cities unjoined (15 of 30 seeds with one river at X-Large); three majors of review 1 confirmed closed. R3 (narrowed, per the failure rule): links end at the nearest street of any earlier network.
+- **Orchestrator verification (no third review, per Retrospective 2):** the reviewer's own connectivity checker (`joins.ts`/`river.ts`, unmodified) against the final code: 0 of 30 seeds unjoined in each of five river worlds (XL vertical, diagonal, horizontal, two rivers; Large) — before: up to 20 of 30. Three own mutants of the rewritten search, all red in the fast file: later cities' streets block the search (1), a city joins its own streets (8), a link may cross a lot (1).
+- **Surviving, accepted as minor:** tie order between equal-length routes unpinned (documented rule; output is still deterministic and hashed); laid link nodes never targets (output differs, connectivity holds); one unobservable step-order mutant; one inCity row shift caught only by the golden hash.
+- **Gate:** `npm run check` exit 0 on an isolated copy of HEAD (49f22cb) plus this package: lint clean; 1,085 tests in 54 files (11.3 s on a loaded machine — two other agents running tests; transform 25.6 s vs about 7 s quiet); long suite 95 tests in 5 files; strict build.
+- **Cost:** 3 code reviews, 4 remediation rounds; the long suite grows by about 17 s (connectivity sweep and the 2^20 / 2^26 boundary tests).
+- **Docs:** orchestrator (module map, testing, roadmap, changelog).
+
 ## Framework notes
 
 Lessons about the orchestration itself: bad assignments, contract defects,

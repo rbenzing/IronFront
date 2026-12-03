@@ -16,6 +16,12 @@ the [roadmap](../roadmap.md).
 
 ---
 
+## Unreleased — a city generator (not yet in the game)
+
+- **No visible change.** `src/game/city.ts` generates cities from a seed and the terrain: buildings on lots in four classes by distance from the centre, streets on the 32-unit path lattice wide enough for the widest ground unit, an occupancy grid for O(1) `buildingAt`, and links that join every city it can reach into one street network — across rivers and moats, never through water, mud, keepOut, a lot or the map's edge margin. It is the first of the generated-cities packages; the engine, saves and renderer use it in later ones.
+- **Review:** three code reviews. They found zero-size buildings for some cell/pitch pairs, cities left unjoined when a link crossed a city, an untested slope limit, and then cities left unjoined when their nearest neighbour was across a river. All closed; an independent connectivity check finds one network per reachable region in every river and moat world tried.
+- **Validation:** `npm run check` exits 0 on an isolated copy of the committed source plus this change: lint clean, 1,085 tests in 54 files, the long suite 95 tests in 5 files, strict build. Generation of an X-Large map takes about 4–30 ms.
+
 ## Unreleased — world size is data on the terrain layout
 
 - **No visible change.** Every map is generated exactly as before. This is the first step toward a choice of map size (Medium, Large, X-Large).
