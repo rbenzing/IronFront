@@ -249,6 +249,15 @@ gate, and one entry per framework lesson. The orchestrator is the only writer.
 - **Cost:** no review loop. Measurement on a busy machine (46 node processes); the verdict holds at any plausible spread (p95 3–6× over), so no quiet re-measure before deciding; one is due with WP-034.
 - **Docs:** orchestrator (performance, changelog, roadmap counts).
 
+### WP-065 — Map size choice for sandbox games — accepted 2026-12-03 (Medium only offered)
+
+- **By** game-developer. `OFFERED_SIZES`, `SIZE_LABEL`, `sizeDimensions` and a sized `newSandboxEngine` in newGame.ts; a segmented radio group on the title menu under SANDBOX when more than one size is offered; `newSandbox(size)` in App, New Terrain passes `engine.size`; the size in the top bar and sandbox card.
+- **Orchestrator changes at acceptance:** `OFFERED_SIZES` set to `['medium']` from WP-020d's FAIL verdict; the comment fixed (it named WP-020d as the X-Large dependency; it is WP-024); the tests split so the two-size menu is still tested through the `sizes` prop while the offered list is pinned to Medium.
+- **Orchestrator checks (no separate reviewer: small UI package):** the new tests red on HEAD (4 of 5; the one-size test passes there by construction). Three own mutants, all red: New Terrain always Medium, the engine ignoring the size, the menu defaulting to the last size. Browser on the isolated copy's dev server with Large switched on in the copy only: menu shows MEDIUM (selected) and LARGE, the SANDBOX line names the choice, Large starts as `SANDBOX // LARGE`, New Terrain stays Large, pause menu without a size choice, title fits 1280 × 1024 without scroll, a campaign afterwards is Iron Valley; 0 console errors. The click path is covered by the browser check only (no DOM test library in the repo).
+- **Gate:** `npm run check` exit 0 on an isolated copy of HEAD (bde1a7f) plus this package: lint clean; 1,192 tests in 64 files; long suite 96; strict build.
+- **Cost:** no review loop. The implementer did not run its tests red or its mutants (reported honestly as partial); the orchestrator did both.
+- **Docs:** orchestrator (ui README, changelog, roadmap counts).
+
 ## Framework notes
 
 Lessons about the orchestration itself: bad assignments, contract defects,

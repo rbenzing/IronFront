@@ -1,5 +1,7 @@
 import {useState,type ReactNode} from 'react';
 import {optionChoices,type Options,type SaveInfo} from './storage';
+import type {MapSize} from '../game/world';
+import {OFFERED_SIZES,SIZE_LABEL,sizeDimensions} from './newGame';
 
 /** Title screen and in-game pause menu share one component: the title offers New/Continue, the pause menu Resume/Save/Quit. */
 export type MenuMode='title'|'pause';
@@ -7,20 +9,25 @@ type Page='main'|'options'|'help';
 
 export interface MenuProps {
  mode:MenuMode;save:SaveInfo|null;canSave:boolean;notice:string|null;options:Options;
- onNew:()=>void;onSandbox:()=>void;onLoad:()=>void;onSave:()=>void;onResume:()=>void;onQuit:()=>void;onOptions:(o:Options)=>void;
+ onNew:()=>void;onSandbox:(size:MapSize)=>void;
+ /** Sandbox sizes to offer; the first is the default. One size shows no choice. */
+ sizes?:readonly MapSize[];onLoad:()=>void;onSave:()=>void;onResume:()=>void;onQuit:()=>void;onOptions:(o:Options)=>void;
 }
 
 const describeSave=(s:SaveInfo)=>[s.battleNumber!==undefined&&`OPERATION ${s.battleNumber}`,s.campaignWins!==undefined&&`${s.campaignWins} WINS`,s.savedAt!==undefined&&new Date(s.savedAt).toLocaleString()].filter(Boolean).join(' · ')||'SAVED CAMPAIGN';
 
 export default function Menu(props:MenuProps){
  const [page,setPage]=useState<Page>('main');
+ const sizes=props.sizes??OFFERED_SIZES,[picked,setPicked]=useState<MapSize>(sizes[0]),size=sizes.includes(picked)?picked:sizes[0];
  const {mode,save,notice}=props,title=mode==='title';
  const body=page==='options'?<OptionsPage options={props.options} onChange={props.onOptions}/>:page==='help'?<HowToPlay/>:
   <nav className="menulist" aria-label={title?'Main menu':'Pause menu'}>
    {title?<>
     <MenuButton primary onClick={props.onNew} detail="Start Operation 1 with a fresh base">NEW CAMPAIGN</MenuButton>
     <MenuButton onClick={props.onLoad} disabled={!save} detail={save?describeSave(save):'No saved campaign on this device'}>CONTINUE CAMPAIGN</MenuButton>
-    <MenuButton onClick={props.onSandbox} detail="Random terrain, empty map, unlimited credits, everything unlocked">SANDBOX</MenuButton>
+    <MenuButton onClick={()=>props.onSandbox(size)} detail={`Random terrain, empty map, unlimited credits, everything unlocked${sizes.length>1?` · ${SIZE_LABEL[size]} ${sizeDimensions(size)}`:''}`}>SANDBOX</MenuButton>
+    {sizes.length>1&&<div className="optionrow sizerow"><div><b>SANDBOX MAP SIZE</b><small>Larger maps are wider and hold more of everything.</small></div>
+     <div className="segmented" role="radiogroup" aria-label="Sandbox map size">{sizes.map(z=><button key={z} role="radio" aria-checked={z===size} className={z===size?'on':''} title={sizeDimensions(z)} onClick={()=>setPicked(z)}>{SIZE_LABEL[z]}</button>)}</div></div>}
    </>:<>
     <MenuButton primary onClick={props.onResume} detail="Return to the battlefield (Esc)">RESUME</MenuButton>
     <MenuButton onClick={props.onSave} disabled={!props.canSave} detail={!props.canSave?'Sandbox sessions are not saved':save?`Overwrites: ${describeSave(save)}`:'Stores the campaign in this browser'}>SAVE CAMPAIGN</MenuButton>

@@ -16,6 +16,11 @@ the [roadmap](../roadmap.md).
 
 ---
 
+## Unreleased — map size for sandbox games (owner request)
+
+- **Menu built, Large not yet switched on.** The title menu can offer a choice of sandbox map size, New Terrain keeps the size, and the top bar and sandbox card name it. Only Medium is offered for now, so the menu looks as before: Large fails its step-time gate (see the Large-map benchmark below) and is switched on by one constant when the path re-planning fix (WP-034) passes it. Campaigns are unchanged.
+- **Validation:** in a browser on an isolated copy with Large switched on (scratch copy only): Large chosen and started (2480 × 1800, top bar `SANDBOX // LARGE`), New Terrain stayed Large, the pause menu has no size choice, the title menu fits 1280 × 1024 with no scroll, a new campaign afterwards is Iron Valley; no console errors. `npm run check` exits 0 on an isolated copy: lint clean, 1,192 tests in 64 files, the long suite 96 tests in 6 files, strict build.
+
 ## Unreleased — a Large-map benchmark
 
 - **No change in play.** `buildScenario` can build a sandbox of any size with the armies starting apart, and `src/game/large.bench.ts` times Medium against Large. Its finding: Large is not yet fast enough to offer (long single-step freezes once 100 or more units jam), and the cause is path re-planning (WP-034). The map-size choice waits for that fix.

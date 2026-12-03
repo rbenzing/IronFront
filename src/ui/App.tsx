@@ -6,7 +6,8 @@ import {GameEngine,catalog,lineKinds,type Kind,type Domain} from '../game/engine
 import {setTerrain} from '../game/terrain';
 import {guideBaseline,guideSteps,type GuideProgress} from './guide';
 import {advanceFrame,issueMove,presentationOf} from './presentation';
-import {newCampaignEngine,newSandboxEngine} from './newGame';
+import {newCampaignEngine,newSandboxEngine,SIZE_LABEL} from './newGame';
+import type {MapSize} from '../game/world';
 import {loadCampaign,loadOptions,saveCampaign,saveInfo,saveOptions,type Options} from './storage';
 
 const domains:Domain[]=['structure','infrastructure','infantry','vehicle','aircraft','naval'];
@@ -44,7 +45,7 @@ export default function App(){
  /** Swap in a new or loaded campaign: fresh camera (World remount), guide and HUD state. */
  const startGame=(next:GameEngine)=>{setTerrain(next.terrain);setEngine(next);setGameId(v=>v+1);setBaseline(guideBaseline(next));progress.current={selected:false,commanded:false};setPaused(false);setHoverKind(null);setScreen('game');setMenu(null);setNotice(null);};
  const newCampaign=()=>startGame(newCampaignEngine());
- const newSandbox=()=>startGame(newSandboxEngine());
+ const newSandbox=(size:MapSize)=>startGame(newSandboxEngine(undefined,size));
  const loadSaved=()=>{const next=new GameEngine(),result=loadCampaign(next);if(result==='loaded')startGame(next);else setNotice(result==='missing'?'No saved campaign found.':'The saved campaign is corrupt or from an incompatible build.');};
  const save=useCallback(()=>{if(engine.sandbox){engine.message='Sandbox sessions are not saved.';setNotice('Sandbox sessions are not saved.');refresh(v=>v+1);return;}const ok=saveCampaign(engine);engine.message=ok?'Campaign saved locally, including every unit career record.':'Save failed: browser storage is unavailable or full.';setNotice(ok?'Campaign saved.':'Save failed: browser storage is unavailable or full.');refresh(v=>v+1);},[engine]);
  const changeOptions=(o:Options)=>{setOptions(o);saveOptions(o);};
@@ -86,7 +87,7 @@ export default function App(){
    <div className="brand"><div className="sigil">IF</div><div><strong>IRONFRONT</strong><small>JOINT OPERATIONS COMMAND // BUILD 1.6.0</small></div></div>
    <div className="status">
     <span className={paused?'paused':''}><i className={`dot ${paused?'amber':'green'}`}/> {paused?'SIMULATION PAUSED':'THEATER ACTIVE'}</span>
-    {engine.sandbox?<span>SANDBOX // TERRAIN #{engine.terrainSeed}</span>:<><span>OPERATION: IRON VALLEY // {engine.battleNumber}</span><span>CAMPAIGN WINS {engine.campaignWins}</span></>}
+    {engine.sandbox?<span>SANDBOX // {SIZE_LABEL[engine.size]} // TERRAIN #{engine.terrainSeed}</span>:<><span>OPERATION: IRON VALLEY // {engine.battleNumber}</span><span>CAMPAIGN WINS {engine.campaignWins}</span></>}
     {options.gameSpeed!==1&&<span>SPEED {options.gameSpeed}×</span>}
    </div>
    <button className="pause" onClick={()=>setPaused(!paused)} title="Pause or resume (Space)">{paused?'▶ RESUME':'Ⅱ PAUSE'}</button>
@@ -126,10 +127,10 @@ export default function App(){
    </div>
    <aside className="sidebar">
     {engine.sandbox&&<section className="guide sandboxcard" aria-label="Sandbox tools">
-     <div className="guidehead"><small>SANDBOX · TERRAIN #{engine.terrainSeed}</small><strong>Build anything, anywhere</strong></div>
+     <div className="guidehead"><small>SANDBOX · {SIZE_LABEL[engine.size]} · TERRAIN #{engine.terrainSeed}</small><strong>Build anything, anywhere</strong></div>
      <p>Pick a card, then click the map as often as you like. RMB or Esc stops placing.</p>
      <div className="sandboxrow"><span>PLACE AS</span><div className="segmented" role="radiogroup" aria-label="Place as">{(['blue','red'] as const).map(t=><button key={t} role="radio" aria-checked={engine.placementTeam===t} className={engine.placementTeam===t?'on':''} onClick={()=>{engine.placementTeam=t;refresh(v=>v+1);}}>{t==='blue'?'FRIENDLY':'HOSTILE'}</button>)}</div>
-      <button className="pause" onClick={newSandbox} title="Generate a new random battlefield">NEW TERRAIN</button></div>
+      <button className="pause" onClick={()=>newSandbox(engine.size)} title="Generate a new random battlefield of the same size">NEW TERRAIN</button></div>
     </section>}
     {!engine.sandbox&&options.showGuide&&current&&<section className={`guide${guideOpen?' open':''}`} aria-label="Mission guide">
      <button className="guidehead" onClick={()=>setGuideOpen(!guideOpen)} aria-expanded={guideOpen}>
