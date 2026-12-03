@@ -9,36 +9,38 @@ under 40 lines; detail belongs in [backlog.md](backlog.md) and [log.md](log.md).
 
 ## Last verified state
 
-- `npm run check` green on an isolated copy at c78592e (WP-064): lint clean,
-  1,122 tests in 57 files, long suite 95 tests in 5 files, strict build.
-- Accepted this cycle: WP-035, WP-048 (asset pipeline), WP-066 (test cost),
-  WP-047 (perspective camera, ADR-0025), WP-020a (world on the layout),
-  WP-056 (city generator C1), WP-064 (fading move lines, owner request).
-- Retrospective 2 applied to protocol.md: sweep the property, not one case;
-  remediations state the broken property; browser checks run on a dev server
-  of an isolated copy (the shared tree hot-reloads under other agents).
+- `npm run check` green on an isolated copy at ce1e5dd (WP-069): lint clean,
+  1,234 tests in 68 files, long suite 96 tests in 6 files, strict build.
+- Accepted this cycle, latest first: WP-069 (Large offered), WP-068 (selection
+  marker on the ground, translucent; owner request), WP-034 (exact
+  path-blocking index: Large 100-unit p95 120 → 7 ms), WP-065 (map size menu),
+  WP-020d (Large bench), WP-059 (renderer backend seam), WP-020a–c, WP-064,
+  WP-056, WP-047, WP-066, WP-048, WP-035.
+- Fast suite on a quiet machine: 11.3–13.8 s against about 10 s (1,234 tests).
+  Slowest files: arrival 10.7 s, determinism 9.0, movement 5.0, city 4.5,
+  pathBlocker 4.4 (summed test time, not wall).
 
-## In flight — the tree is NOT quiet; agents share it
+## In flight
 
-| Package | State | Touches |
-|---|---|---|
-| WP-020b engine reads the world size | implementing | `src/game/engine.ts`, `fog.test.ts`, new `world.engine*.test.ts` |
-| WP-020c renderer and camera read the world size | implementing | `src/render/` camera, plan, Environment, Shadow; `World.tsx`, `MeshWorld.ts`, `presentation.ts`, one `App.tsx` prop; `terrain.ts` |
+Nothing is running. The tree is quiet.
 
 ## Next action
 
-1. Each back: isolated gate (HEAD + its files only), three own mutants,
-   browser check of a Large sandbox on an isolated-copy dev server, docs, commit.
-2. Then WP-020d (Large benchmark; the gate for offering Large: 100 units
-   step mean ≤ 25 ms, p95 ≤ 50 ms; 200 units frame ≤ 8.3 ms) and WP-065
-   (Medium / Large choice for the sandbox; X-Large only after WP-024).
-3. Then WP-059 (WebGPU executor seam), WP-012 (browser smoke test; adds
-   Playwright; run alone), WP-060–062 (WebGPU, consecutive), WP-049.
-4. Re-time the fast suite on a quiet machine (11.3 s under load at 1,085).
+1. WP-067 (lower-case drive letter loads modules twice: tests flake and
+   `vi.mock` silently fails from `c:\GIT\IronFront`). Owns `vite.config.ts`
+   and the test scripts in `package.json`.
+2. A fast-suite package (test files only; WP-066 pattern: each sped-up test
+   keeps a named mutant red).
+3. WP-012 (browser smoke test; adds Playwright, an approved dev dependency;
+   run alone because it changes `node_modules`), then WP-060–062 (WebGPU,
+   consecutive), WP-049.
+4. Browser measurement note: force the automated page active through CDP
+   (`Emulation.setFocusEmulationEnabled`, `Page.setWebLifecycleState`), or
+   frame timings read about 1 fps (performance.md, WP-069).
 
 ## Open questions for the owner
 
-D1–D8 and D12–D14 (sandbox saves; sea size on larger maps; minimap before
-Large?) in [backlog.md](backlog.md); none blocks current work. Details: opening
-camera angle (north-up 55° or isometric); Q/E direction (Q turns the view
-counter-clockwise as built).
+D1–D8 and D12–D14 (sandbox saves; sea size on larger maps; minimap now that
+Large is offered) in [backlog.md](backlog.md); none blocks current work.
+Details: opening camera angle (north-up 55° or isometric); Q/E direction (Q
+turns the view counter-clockwise as built).
