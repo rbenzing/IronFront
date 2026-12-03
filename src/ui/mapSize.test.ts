@@ -18,9 +18,9 @@ describe('sandbox map size (WP-065)',()=>{
   expect(TWO_SIZES.map(s=>newSandboxEngine(()=>.5,s).terrain.width)).toEqual([1240,2480]);
   const d=newSandboxEngine(()=>.5);expect(d.size).toBe('medium');expect(d.terrain.width).toBe(1240);
  });
- it('offers Medium only until Large passes its step-time gate, so the title menu shows no size control and no X-Large',()=>{
-  expect(OFFERED_SIZES).toEqual(['medium']);
-  expect(html()).not.toContain('radiogroup');expect(html()).not.toMatch(/LARGE/);
+ it('offers Medium and Large (Large passed its gate after WP-034) on the title menu, Medium selected, and no X-Large',()=>{
+  expect(OFFERED_SIZES).toEqual(['medium','large']);
+  expect(radios(html())).toEqual([['MEDIUM','true'],['LARGE','false']]);expect(html()).not.toMatch(/X-LARGE/);
  });
  it('with two sizes offered, shows them in order with the first selected, and names the choice on the SANDBOX line',()=>{
   const h=html({sizes:TWO_SIZES});

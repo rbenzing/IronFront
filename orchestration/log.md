@@ -279,6 +279,14 @@ gate, and one entry per framework lesson. The orchestrator is the only writer.
 - **Cost:** one remediation loop (R1, performance).
 - **Docs:** orchestrator (testing, performance, changelog, roadmap counts).
 
+### WP-069 — Offer Large sandbox maps — accepted 2026-12-03 (orchestrator)
+
+- **By** the orchestrator (a one-constant change prepared by WP-065): `OFFERED_SIZES` = `['medium','large']`; the menu test pins it.
+- **Gate for offering Large, now met:** simulation half re-measured after WP-034 (Large, 100 units: mean 2.9-3.0 ms, p95 7.0-7.3; 200 units: max step 97 ms); frame half in the browser (performance.md): empty Large and 200 paused tanks hold the 8.3 ms frame at p95; fighting, p95 16.7 ms from simulation steps. WP-065's browser check already covered choosing and starting Large, New Terrain keeping it, and the campaign unchanged.
+- **Open:** owner question D14 (minimap before Large?) stays open; Large is offered without one, which the changelog and ui README state.
+- **Gate:** `npm run check` exit 0 on an isolated copy of HEAD (6802b1f) plus this change: lint clean; 1,234 tests in 68 files; long suite 96; strict build.
+- **Cost:** no review loop.
+
 ## Framework notes
 
 Lessons about the orchestration itself: bad assignments, contract defects,

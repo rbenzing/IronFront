@@ -77,6 +77,20 @@ Same bench, Large only unless stated, 2026-12-03. Orchestrator re-measure, alter
 
 Search counts, respawns and distance travelled are identical before and after: the change is exact. **The simulation half of the Large gate now passes** (100 units: mean <= 25, p95 <= 50; 200 units: no step over 1 s). The implementer's head-on jam bench (`src/game/jam.bench.ts`, 300 steps, Large) went from 19.2 / 48.0 / 1,166 ms (mean / p95 / max) to 5.7 / 8.9 / 32 at 100 units and from 246 / 1,665 / 5,203 to 22 / 60 / 123 at 200.
 
+### Frame half of the Large gate (WP-069)
+
+Browser, isolated copy's dev server, 1280 x 1024, Intel Arc Pro 140T (ANGLE D3D11), 120 Hz display; requestAnimationFrame intervals, ms. The page had to be forced active through CDP (`Emulation.setFocusEmulationEnabled`, `Page.setWebLifecycleState`): without it the automated tab is throttled to about 1 frame a second and every reading is meaningless.
+
+| Scene | Frames | Mean | p50 | p95 |
+|---|---|---|---|---|
+| Large, empty | 481 | 8.32 | 8.3 | 8.4 |
+| Large, 200 tanks placed, paused | 313 | 14.68 | 8.3 | 8.4 |
+| Large, 200 tanks fighting | 520 | 9.62 | 8.3 | 16.7 |
+| Medium, empty | 361 | 8.32 | 8.3 | 8.4 |
+| Medium, 200 tanks fighting | 586 | 8.54 | 8.3 | 8.4 |
+
+Rendering 200 units on Large holds the 8.3 ms frame (the paused mean is raised by a few long frames just after placing). While fighting, about one Large frame in ten waits for a simulation step (step mean 12 ms at 200 units on Large in the bench). **Gate passed; Large offered.**
+
 ## Rendering measurements
 
 Browser, old and new renderer in one page, `draw` followed by `gl.finish()`,

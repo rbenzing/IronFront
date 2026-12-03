@@ -16,6 +16,13 @@ the [roadmap](../roadmap.md).
 
 ---
 
+## Unreleased — Large sandbox maps (owner request)
+
+- **Visible change.** The title menu now offers a **Sandbox map size**: Medium (1240 x 900, the default) or Large (2480 x 1800, four times the area). New Terrain keeps the size. X-Large comes with the large-landscape work (WP-024).
+- **Why now:** Large passed its gate once path re-planning was fixed (WP-034): 100 units step in about 3 ms (p95 7 ms) against a limit of 25 (p95 50), and in a browser on a 120 Hz display an empty Large map and 200 tanks on it (paused) both hold every frame. With 200 tanks fighting on Large about one frame in ten waits for a simulation step (median 8.3 ms, p95 16.7 ms).
+- **Limit:** no minimap yet; at the farthest zoom a Large map does not fit on screen.
+- **Validation:** `npm run check` exits 0 on an isolated copy: lint clean, 1,234 tests in 68 files, the long suite 96 tests in 6 files, strict build.
+
 ## Unreleased — the selection marker sits on the ground and is see-through (owner request)
 
 - **Visible change.** A selected unit's marker was an opaque flat box at the height of the ground under the unit's centre, so on a slope one side sank into the hill and the other floated. It is now a half-transparent outline (opacity 0.5, same pale colour) that follows the drawn ground at every point, sits on the water under ships, and casts no shadow. It never covers a health bar.

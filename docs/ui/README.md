@@ -116,7 +116,7 @@ The **mission guide** (`guide.ts`) is a six-step checklist shown as *NEXT OBJECT
 
 - Started from the title screen with a random seed. The header and sidebar card show `TERRAIN #seed`, and **New Terrain** rerolls it.
 - The mission guide is replaced by a sandbox card: **Place as Friendly / Hostile** and **New Terrain**.
-- **Map size.** The title menu shows a **Sandbox map size** choice (Medium 1240 × 900, Large 2480 × 1800) when more than one size is offered (`OFFERED_SIZES` in `src/ui/newGame.ts`); with one size it shows none. **New Terrain** keeps the game's size, and the top bar and sandbox card name it (`SANDBOX // MEDIUM // TERRAIN #…`). Today only Medium is offered: Large waits for its step-time gate (orchestration/performance.md), X-Large for WP-024.
+- **Map size.** The title menu shows a **Sandbox map size** choice (Medium 1240 × 900, Large 2480 × 1800) when more than one size is offered (`OFFERED_SIZES` in `src/ui/newGame.ts`); with one size it shows none. **New Terrain** keeps the game's size, and the top bar and sandbox card name it (`SANDBOX // MEDIUM // TERRAIN #…`). Medium and Large are offered; X-Large waits for WP-024. There is no minimap yet, and at the farthest zoom a Large map does not fit on screen (owner question D14).
 - Every card in every tab, including Command HQ and all units, enters placement mode. Clicking places the item instantly and **placement repeats** until right-click or Esc. Roads, walls and conduits can still be dragged as lines. Units can only be placed on terrain they can use (for example, ships on water); the marker turns red with the reason.
 - Credits read **∞ UNLIMITED** and power **UNLIMITED // ONLINE**. Save actions are disabled with the reason "Sandbox sessions are not saved".
 
