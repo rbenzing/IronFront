@@ -40,15 +40,16 @@ stood that day. Each one names the build where the decision took effect.
 | [0022](0022-the-battlefield-is-drawn-from-interpolated-poses-of-one-presented-scene.md) | The battlefield is drawn from poses interpolated between simulation steps, from one presented scene shared by the renderer and picking | Accepted |
 | [0023](0023-the-renderer-is-a-hand-written-3d-engine-a-pure-frame-plan-executed-by-a-thin-webgl2-layer.md) | The renderer is a hand-written 3D engine: a pure frame plan executed by a thin WebGL 2 layer | Accepted |
 | [0024](0024-models-are-gltf-2-0-binaries-from-licence-cleared-sources-or-project-scripts-each-listed-in-a-checked-manifest.md) | Models are glTF 2.0 binaries from licence-cleared sources or project scripts, each listed in a checked manifest | Proposed |
+| [0025](0025-the-battlefield-is-viewed-through-a-perspective-orbit-camera.md) | The battlefield is viewed through a perspective orbit camera | Proposed |
 
-New records continue from **0025**; append a row to the end of this table for
+New records continue from **0026**; append a row to the end of this table for
 each.
 
 ## Rules
 
 - **One decision per record.** A record that decides three things cannot be
   superseded cleanly.
-- **Numbers are permanent.** Take the next free number (currently **0025**).
+- **Numbers are permanent.** Take the next free number (currently **0026**).
   Never reuse, renumber or fill a gap.
 - **Accepted records are not rewritten.** A changed decision gets a new record
   that supersedes the old one; the old one's status becomes
