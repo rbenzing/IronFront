@@ -2,7 +2,7 @@ import {SIM_STEP_MS,type Actor,type GameEngine,type OreField} from '../game/engi
 import type {ImpactEffect,Projectile} from '../game/combat';
 import {meshRenderer} from './MeshWorld';
 import {pickMesh} from './MeshPicking';
-import type {Camera} from '../render/Camera';
+import type {Camera,View} from '../render/Camera';
 import {ACTOR_SNAP_DISTANCE,PROJECTILE_SNAP_DISTANCE,PosePresenter,actorPose,projectilePose} from './interpolation';
 import {pace} from './simPacing';
 
@@ -37,24 +37,35 @@ export function advanceFrame(engine:GameEngine,presentation:Presentation,elapsed
 
 /** What the renderer is given besides the presented lists. */
 export interface WorldFrame {actors:Actor[];projectiles:Projectile[];effects:ImpactEffect[];vision:{x:number;y:number;radius:number}[];ore:OreField[];simulationTime:number;explored:(x:number,y:number)=>boolean}
-export type Renderer=Pick<ReturnType<typeof meshRenderer>,'draw'|'dispose'>;
+export type Renderer=Pick<ReturnType<typeof meshRenderer>,'draw'|'dispose'|'view'>;
 
 /**
  * The single source the battlefield is drawn and picked from (ADR-0007). `draw` poses the engine's lists at the
- * presentation's alpha into this scene's own lists and draws those; `pick` reads only those lists. Nothing here hands out
- * the raw engine actors, so neither the renderer nor picking can be fed an unposed unit.
+ * presentation's alpha into this scene's own lists and draws those; `pick` reads only those lists, and the camera, canvas size
+ * and time of the frame `draw` last put on screen, so a click lands on what the player saw. Nothing here hands out the raw
+ * engine actors, so neither the renderer nor picking can be fed an unposed unit.
  */
 export class PresentedScene {
  private actors:Actor[]=[];
  private shots:Projectile[]=[];
+ /** The frame on screen: set by `draw` (copies, so a later resize or camera move changes nothing until the next draw). */
+ private readonly camera:Camera={x:0,y:0,distance:1,yaw:0,pitch:0};
+ private readonly view:View={width:0,height:0};
+ private time=0;
+ private drawn=false;
  constructor(private renderer:Renderer){}
  draw(presentation:Presentation,world:WorldFrame,time:number,camera:Camera):void{
   const alpha=presentation.alpha;
   presentation.actors.present(world.actors,alpha,this.actors);presentation.projectiles.present(world.projectiles,alpha,this.shots);
   this.renderer.draw(this.actors,time,world.vision,this.shots,world.effects,camera,world.ore,world.simulationTime,world.explored);
+  Object.assign(this.camera,camera);this.view.width=this.renderer.view.width;this.view.height=this.renderer.view.height;this.time=time;this.drawn=true;
  }
- /** The unit under a screen point (relative to the view centre) as last drawn; the result is a view, read its `id`. */
- pick(x:number,y:number,camera:Camera,time:number):Actor|undefined{return pickMesh(this.actors,x,y,camera,time);}
+ /** The unit under a canvas pixel (origin top-left, CSS pixels) in the frame last drawn; undefined before the first draw. The
+  * result is a view, read its `id`. */
+ pick(canvasX:number,canvasY:number):Actor|undefined{
+  if(!this.drawn||!(this.view.width>0&&this.view.height>0))return undefined;
+  return pickMesh(this.actors,canvasX-this.view.width/2,canvasY-this.view.height/2,this.camera,this.view,this.time);
+ }
  dispose():void{this.renderer.dispose();}
 }
 

@@ -61,8 +61,10 @@ export function terrainSlope(x:number,y:number):number {
   const d=8,dx=(elevationAt(x+d,y)-elevationAt(x-d,y))/(2*d),dy=(elevationAt(x,y+d)-elevationAt(x,y-d))/(2*d);
   return Math.min(.42,Math.hypot(dx,dy));
 }
+/** The coast: the terrain is water from this y south, fixed because naval rules depend on it. The camera's surface reads it from here. */
+export const COAST_Y=700;
 export function terrainAt(x:number,y:number):TerrainType {
-  if(y>=700)return 'water';
+  if(y>=COAST_Y)return 'water';
   if(y>=676)return 'shore';
   if(active.mud.some(p=>inPatch(p,x,y)))return 'mud';
   if(x>active.rock[0]&&x<active.rock[1])return 'rock';

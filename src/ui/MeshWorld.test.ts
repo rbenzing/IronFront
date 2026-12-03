@@ -87,6 +87,13 @@ describe('meshRenderer',()=>{
   expect(drawn).not.toEqual(iron);
   expect(second.rec.draws[0].count).toBe(fresh.length/6);
  });
+ it('exposes the canvas size of the last draw as the view that picking projects with',()=>{
+  const {canvas}=stub(640,480),r=meshRenderer(canvas);
+  r.draw([],0,everywhere);
+  expect(r.view).toEqual({width:640,height:480});
+  Object.assign(canvas,{clientWidth:900,clientHeight:700});r.draw([],16,everywhere);
+  expect(r.view).toEqual({width:900,height:700});
+ });
  it('releases what it created on dispose',()=>{
   const {rec,canvas}=stub(),r=meshRenderer(canvas);r.draw([],0,everywhere);r.dispose();
   expect(rec.live.size).toBe(0);

@@ -21,7 +21,7 @@ How the IRONFRONT command interface is laid out, how players interact with it, a
 2. **Tell the player what to do next.** A new player should never wonder what the next step is: the mission guide names it, build cards explain themselves, and placement shows why a site is invalid before you click.
 3. **Every action previews its result.** Box selection draws a marquee, placement draws a valid/invalid marker, line placement shows each segment and the total cost.
 4. **Mistakes are cheap.** Cancelling a build refunds it; Esc and right-click both cancel; buying another structure refunds the pending one.
-5. **Familiar RTS grammar.** Left click selects/places, right click orders, wheel zooms, middle-drag pans.
+5. **Familiar RTS grammar.** Left click selects/places, right click orders, the wheel zooms, middle-drag pans. The camera bindings are in the [controls reference](#controls-reference).
 
 ## Screens
 
@@ -43,7 +43,7 @@ The title and pause menus are one component (`Menu.tsx`) with a `mode`, so both 
 ├ battlefield ────────────────────────────────────────────┬ sidebar (340px) ──────────────┤
 │ title bar: theater · live/paused                         │ NEXT OBJECTIVE (mission guide) │
 │ ┌ camera toolbar ┐                              [N ↑]    │ FORCE GENERATION · tabs        │
-│ │ ← → ↑ ↓ │ + − │ ⟲ ⟳ ⌂ │                                │ build cards (scroll)           │
+│ │ ← → ↑ ↓ │ + − │ ⟲ ⟳ ◢ ◥ ⌂ │                            │ build cards (scroll)           │
 │                    WebGL battlefield                     │ build info strip               │
 │                    + SVG interaction overlay             │ PRODUCTION QUEUE               │
 │ [context hint: changes in build mode]                    │ INSPECTOR (fills, scrolls)     │
@@ -66,19 +66,21 @@ All battlefield input goes through pointer events on the canvas in `World.tsx`, 
 | Left click | Pick a mesh; select it (Shift adds) or clear | Place at cursor | Place one segment |
 | Left drag (>6px) | Marquee box-select (Shift adds) | Place at release point | Lay a line of segments from press to release |
 | Right click | Move / engage with selection | Cancel + refund | Cancel + refund |
-| Middle drag | Pan | Pan | Pan |
-| Wheel | Zoom toward cursor | same | same |
 
-- **Box selection is tested in screen space.** Each friendly unit's projected position is checked against the marquee, so selection matches what you see at any camera rotation. The engine's `selectInArea(contains, add)` keeps the eligibility rules (friendly, mobile, not embarked).
+Camera bindings (pan, zoom, rotate, tilt, orbit, reset) are in the [controls reference](#controls-reference), in every mode.
+
+- **Box selection selects what is drawn.** A unit is in the marquee when its marquee point, the centre of the vertices drawn for it, projects inside the box. This holds at any pose and heading, and for aircraft. The engine's `selectInArea(contains, add)` keeps the eligibility rules (friendly, mobile, not embarked).
+- **Clicks pick what is drawn.** Picking uses the camera and view of the frame on screen. The ground under a click is the surface drawn there, so a click on the water lands on the water.
 - **Placement preview** uses `engine.placementError`, the same check `place()` and `placeLine()` use, so the preview can never disagree with the result.
 - **Line placement**: `lineSegments()` computes segment centres one mesh-length apart (`lineKinds`: road 36, wall 24, conduit 24). The first segment is paid when the card is bought; each further segment is charged as it is laid. Obstructed segments are skipped, and the line stops when credits run out; the message reports laid, obstructed and unfunded counts.
 
 ### Camera
 
-- **Zoom** is anchored at the cursor and eased over ~90 ms (Options → Smooth Zoom). Wheel input is normalised for line-based deltas.
-- **Zoom-out limit** is view-dependent: `minZoomFor(view)` is where the whole battlefield just fits, so zooming out never shrinks the map into empty space.
-- **Bounds:** `clampCamera(camera, view)` keeps the visible area (rotation-aware) inside the map, and centres the map on any axis where it is smaller than the view.
-- **Pan** is in screen space (`panCamera`), so arrow keys, buttons and middle-drag move the view in the direction you expect after rotating.
+- **The view is a perspective orbit camera** ([ADR-0025](../adr/0025-the-battlefield-is-viewed-through-a-perspective-orbit-camera.md)). It looks at a ground point from above and at an angle, and it can turn and tilt. It opens looking north at the map centre. The limits are in `src/render/cameraLimits.ts`.
+- **Zoom** moves toward or away from the ground under the cursor, and is eased over ~90 ms when Options → Smooth Zoom is on. Wheel input is normalised for line-based deltas.
+- **Pan** keeps the ground you grab under the cursor, including raised ground and the coast.
+- **Rotate and tilt** turn the view about the ground point and change its angle. Pitch is held between a flat and a near-vertical limit.
+- **Reset** returns to the opening view. The camera pose is never saved.
 
 ## Controls reference
 
@@ -90,12 +92,16 @@ All battlefield input goes through pointer events on the canvas in `World.tsx`, 
 | Right click | Move or attack with the selection · cancel build mode (refunded) |
 | Mouse wheel | Zoom toward the cursor |
 | Middle drag · arrow keys | Pan the camera |
+| Q / E | Rotate the view left / right |
+| Page Up / Page Down | Tilt the view flatter / steeper |
+| Shift + middle drag | Orbit: turn and tilt the view |
+| Home | Reset the view |
 | A | Select all combat units |
 | Space | Pause or resume |
-| Esc | Cancel build mode, or open/close the menu |
+| Esc | Cancel build mode, or open this menu |
 | Ctrl + S | Quick-save the campaign |
 
-The in-game How to Play page renders this same table from `controls` in `Menu.tsx`. Keep the two in sync when controls change.
+This is the one place the controls are written down. The in-game How to Play page renders the same table from `controls` in `Menu.tsx`; change the two together.
 
 ## Onboarding
 
@@ -148,11 +154,12 @@ Stored in `localStorage` under `ironfront-options-v1`. Invalid stored values fal
 
 ## Verification
 
-UI changes are checked in a real browser with Playwright at **1280×1024** (no page scroll: `scrollHeight === innerHeight`) and **1920×1080**, exercising box selection, line placement, cancel/refund, wheel zoom-out to the limit, middle-drag and arrow panning, the title → game → pause → save → quit → continue loop, and the guide's progression. Logic behind the UI has unit tests:
+UI changes are checked in a real browser with Playwright at **1280×1024** (no page scroll: `scrollHeight === innerHeight`) and **1920×1080**, exercising box selection, line placement, cancel/refund, wheel zoom, middle-drag and arrow panning, the title → game → pause → save → quit → continue loop, and the guide's progression. Logic behind the UI has unit tests:
 
 | Test file | Covers |
 |---|---|
-| `src/render/Camera.test.ts` | projection round-trip, screen-space pan, cursor-anchored zoom, zoom/pan bounds, view-fit zoom-out limit |
+| `src/render/Camera.test.ts` | ground under the cursor stays put on raised ground and at the coast, zoom anchored at the cursor, pitch/distance limits, the terrain ray |
+| `src/ui/worldInput.test.ts` | pixel to ground, marquee containment and marquee point, and the camera key tables against the controls above |
 | `src/game/placement.test.ts` | line segments, line placement cost/obstruction/credit limits, refunds, placement errors, area selection |
 | `src/game/fog.test.ts` | explored memory reveal, persistence after units leave, hostiles still hidden |
 | `src/ui/guide.test.ts` | guide step completion |
@@ -166,7 +173,9 @@ UI changes are checked in a real browser with Playwright at **1280×1024** (no p
 | `src/ui/App.tsx` | Screen state (title/game/menu), simulation loop, keyboard shortcuts, HUD layout |
 | `src/ui/Menu.tsx` | Title and pause menu, Options, How to Play, controls table |
 | `src/ui/World.tsx` | Canvas, pointer/wheel/keyboard camera input, SVG interaction overlay, camera toolbar |
-| `src/render/Camera.ts` | Projection, screen↔ground, pan/zoom/clamp |
+| `src/render/Camera.ts` | Orbit camera: screen rays, ground under a pixel, pan, zoom, orbit |
+| `src/render/cameraLimits.ts` | Camera limits and projection constants |
+| `src/ui/worldInput.ts` | Pixel↔ground, marquee containment, camera key tables |
 | `src/ui/UnitCard.tsx` | Inspector card for one selected actor |
 | `src/ui/guide.ts` | Mission guide steps |
 | `src/ui/storage.ts` | Campaign save slot and options persistence |
@@ -177,7 +186,8 @@ UI changes are checked in a real browser with Playwright at **1280×1024** (no p
 
 - [ADR-0014](../adr/0014-viewport-fit-command-interface-with-a-1280x1024-minimum.md): Viewport-fit command interface with a 1280×1024 minimum
 - [ADR-0015](../adr/0015-pointer-driven-input-with-screen-space-selection-and-engine-validated-placement.md): Pointer-driven battlefield input with screen-space selection and engine-validated placement
-- [ADR-0016](../adr/0016-view-bounded-eased-camera-zoom.md): View-bounded, eased camera zoom
+- [ADR-0016](../adr/0016-view-bounded-eased-camera-zoom.md): View-bounded, eased camera zoom (superseded by ADR-0025)
+- [ADR-0025](../adr/0025-the-battlefield-is-viewed-through-a-perspective-orbit-camera.md): The battlefield is viewed through a perspective orbit camera
 - [ADR-0017](../adr/0017-explored-terrain-memory-for-fog-of-war.md): Persistent explored-terrain memory for fog of war
 - [ADR-0018](../adr/0018-title-and-pause-menus-with-a-single-local-persistence-module.md): Title and pause menus with a single local persistence module
 - [ADR-0019](../adr/0019-mission-guide-derived-from-game-state.md): Mission guide derived from game state

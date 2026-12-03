@@ -5,6 +5,8 @@ import {visibleParts} from './MeshLOD';
 import {surfaceHeight} from './Camera';
 import {FramePlan,INSTANCE_FLOATS,inVision,planFrame} from './plan';
 import {FRAME_BUDGET,frameBudgetViolations} from './frameBudgets';
+import {actorRadius} from './MeshLOD';
+import {referenceCamera} from './legacyFrame';
 import {BIG_VIEW as VIEW,defaultCamera as camera,kinds,opening,roster,rng,sceneOf,staticTerrain} from './testScenes';
 
 const actorTriangles=(p:FramePlan)=>{let n=0;for(let i=0;i<p.batchCount;i++)n+=p.batches[i].faces.length*p.batches[i].count;return n;};
@@ -84,16 +86,17 @@ describe('frame budgets',()=>{
  it('the budgets are the contract numbers',()=>{expect(FRAME_BUDGET).toEqual({drawCalls:600,triangles:1_500_000});});
 });
 
-describe('culling and detail equal the previous renderer',()=>{
- /** The previous renderer's choice, reproduced: skip embarked actors and those beyond the view's reach, keep the parts
-  * `visibleParts` keeps, and place each part at the actor's pose. Returns "mesh id|pose" strings and the old batch keys. */
- const oracle=(actors:readonly Actor[],time:number,cam:{x:number;y:number;zoom:number;rotation:number},view:{width:number;height:number},ids:Map<unknown,number>)=>{
-  const instances:string[]=[],keys=new Map<string,unknown>();
+describe('culling and detail equal an independent frustum and projected-size oracle',()=>{
+ /** The renderer's choice, restated: skip embarked actors and those whose bounding sphere is outside the frustum (a per-plane
+  * distance test on an independently built look-at camera), keep the parts `visibleParts` keeps at the projected scale of the
+  * actor, and place each part at the actor's pose. Returns "mesh id|pose" strings and the batch keys. */
+ const oracle=(actors:readonly Actor[],time:number,cam:{x:number;y:number;distance:number;yaw:number;pitch:number},view:{width:number;height:number},ids:Map<unknown,number>)=>{
+  const instances:string[]=[],keys=new Map<string,unknown>(),ref=referenceCamera(cam,view);
   for(const a of actors){
    if(a.embarkedIn)continue;
-   if(Math.hypot(a.x-cam.x,a.y-cam.y)>Math.hypot(view.width,view.height)/cam.zoom+120)continue;
+   if(!ref.sees(a.x,a.y,surfaceHeight(a.x,a.y),actorRadius(a,time)))continue;
    const cos=Math.cos(a.angle),sin=Math.sin(a.angle);
-   for(const {index,part} of visibleParts(a,time,cam.zoom)){
+   for(const {index,part} of visibleParts(a,time,ref.scaleAt(a.x,a.y,surfaceHeight(a.x,a.y)))){
     keys.set(a.kind+':'+a.team+':part:'+index,part.faces);
     if(!ids.has(part.faces))ids.set(part.faces,ids.size);
     const pose=[a.x+part.x*cos-part.y*sin,a.y+part.x*sin+part.y*cos,surfaceHeight(a.x,a.y)+part.z,a.angle+part.angle,part.pitch??0].map(Math.fround);
@@ -108,7 +111,7 @@ describe('culling and detail equal the previous renderer',()=>{
   for(let n=0;n<200;n++){
    // The same actors re-posed, re-selected and re-embarked every iteration.
    for(const a of e.actors){a.x=random()*1240;a.y=random()*900;a.angle=random()*6.28;a.selected=random()<.3;a.embarkedIn=random()<.1?1:undefined;}
-   const cam={x:random()*1240,y:random()*900,zoom:.35+random()*2.15,rotation:random()*6.28},view={width:400+Math.floor(random()*1500),height:300+Math.floor(random()*800)},time=Math.floor(random()*100000);
+   const cam={x:random()*1240,y:random()*900,distance:200+random()*1800,yaw:random()*6.28-3.14,pitch:(35+random()*45)*Math.PI/180},view={width:400+Math.floor(random()*1500),height:300+Math.floor(random()*800)},time=Math.floor(random()*100000);
    const ids=new Map<unknown,number>(),expected=oracle(e.actors,time,cam,view,ids);
    planFrame(sceneOf(e.actors,{time}),cam,view,plan);
    const planned:string[]=[];
@@ -120,8 +123,9 @@ describe('culling and detail equal the previous renderer',()=>{
    expect(plan.batchCount).toBe(expected.keys.size);
    expect(new Set(expected.keys.values()).size).toBe(expected.keys.size);
    total+=expected.instances.length;
-   dropped+=e.actors.reduce((m,a)=>m+(a.selected?0:equipmentParts(a,time).length-visibleParts(a,time,cam.zoom).length),0);
-   culled+=e.actors.filter(a=>Math.hypot(a.x-cam.x,a.y-cam.y)>Math.hypot(view.width,view.height)/cam.zoom+120).length;
+   const ref=referenceCamera(cam,view);
+   dropped+=e.actors.reduce((m,a)=>m+(a.selected||a.embarkedIn?0:equipmentParts(a,time).length-visibleParts(a,time,ref.scaleAt(a.x,a.y,surfaceHeight(a.x,a.y))).length),0);
+   culled+=e.actors.filter(a=>!a.embarkedIn&&!ref.sees(a.x,a.y,surfaceHeight(a.x,a.y),actorRadius(a,time))).length;
   }
   // The run must actually exercise level of detail and culling, or equality proves nothing.
   expect(total).toBeGreaterThan(5000);expect(dropped).toBeGreaterThan(200);expect(culled).toBeGreaterThan(200);
@@ -150,7 +154,7 @@ describe('reuse and purity',()=>{
  });
  it('equal input gives equal output whatever the plan held before',()=>{
   const scene=opening(),fresh=planFrame(scene,camera(),VIEW),used=new FramePlan();
-  planFrame(roster(),{x:100,y:100,zoom:2,rotation:1},{width:800,height:600},used);
+  planFrame(roster(),{x:100,y:100,distance:400,yaw:1,pitch:1},{width:800,height:600},used);
   planFrame(scene,camera(),VIEW,used);
   expect(sameBuffers(fresh,used)).toBe(false);
   const n=fresh.instanceCount*INSTANCE_FLOATS;

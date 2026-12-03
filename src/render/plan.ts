@@ -7,8 +7,8 @@
  * typed arrays only grow). Equal inputs give equal outputs whatever the plan held before.
  *
  * Per-frame allocations that REMAIN (small, short-lived, none of them instance or vertex data): `visibleParts` and
- * `equipmentParts` (an array and part objects per actor; picking shares them), `weatherAt`'s result, the temporaries inside
- * `shadowMatrix`, and the `projectPoint` / `screenToGround` result objects per overlay quad.
+ * `equipmentParts` (an array and part objects per actor; picking shares them), `weatherAt`'s result and the temporaries inside
+ * `shadowMatrix`. The camera work (matrix, frustum planes, projection of overlay anchors, rain rays) allocates nothing.
  */
 import {catalog,type Actor,type OreField} from '../game/engine';
 import {projectileHeight,type Projectile} from '../game/combat';
@@ -17,12 +17,16 @@ import {terrainAt} from '../game/terrain';
 import {battlefieldSun,type Sun} from './Lighting';
 import {vegetation,weatherAt} from './Environment';
 import {shadowMatrix} from './Shadow';
-import {visibleParts} from './MeshLOD';
+import {actorRadius,drawnParts} from './MeshLOD';
 import type {Face} from './EquipmentMeshes';
-import {projectPoint,screenToGround,surfaceHeight} from './Camera';
-import {viewProjection,type ProjectionCamera,type ProjectionView} from './math';
+import {TERRAIN_CELL,newRay,screenRay,surfaceHeight} from './Camera';
+import {cameraBasis,frustumPlanes,newBasis,projectToScreen,screenProjection,sphereInFrustum,viewProjection,type ProjectionCamera,type ProjectionView,type ScreenPoint} from './math';
 
 /** Floats per vertex (position, colour) and per instance (x, y, z, yaw, pitch). */
+/** World height of a unit's overlay anchor, the point its health bar hangs from: above the ground by about the height of its
+ * picture. The only place these offsets are written. (The box select does not use it: it tests a point inside the drawn picture.) */
+export const anchorHeight=(a:Pick<Actor,'kind'|'x'|'y'>)=>{const domain=catalog[a.kind].domain;return surfaceHeight(a.x,a.y)+(domain==='aircraft'?36:domain==='structure'?32:12);};
+
 export const VERTEX_FLOATS=6,INSTANCE_FLOATS=5;
 
 /** What a draw call count, a triangle count and an instance count are, summed over passes. */
@@ -57,7 +61,7 @@ export interface PlanScene {
 export const PARTICLE_KINDS:readonly ParticleKind[]=['dust','smoke','debris','fire','flash'];
 const PASS_NAMES:readonly PassName[]=['shadow','colour','particles','rain','overlay'];
 const RAIN_OPACITY=.45;
-const WORLD_W=1240,WORLD_H=900,CELL=20;
+const WORLD_W=1240,WORLD_H=900,CELL=TERRAIN_CELL;
 
 /** Is a point inside any vision circle. */
 export function inVision(vision:readonly {x:number;y:number;radius:number}[],x:number,y:number):boolean {
@@ -86,7 +90,14 @@ export function buildTerrainVertices():Float32Array {
 }
 /** The reusable result of `planFrame`: batches for every pass over shared instance and vertex storage, and the counters. */
 export class FramePlan {
+ /** The matrix the shaders use for the shadow and colour passes and for particles, rounded from `matrix`. */
  readonly viewProj=new Float32Array(16);
+ /** The same view-projection in double precision: what the plan itself projects with. */
+ readonly matrix=new Float64Array(16);
+ /** The overlay pass's matrix: its vertices are centred screen pixels. */
+ readonly overlayProj=new Float32Array(16);
+ /** The frustum planes of `matrix` (see `frustumPlanes`). */
+ readonly planes=new Float64Array(24);
  readonly lightMatrix=new Float32Array(16);
  readonly sun:Sun={direction:[0,0,1],ambient:0,intensity:0};
  /** Instance records (INSTANCE_FLOATS each), grouped by batch; the first `instanceCount` records are valid. */
@@ -116,6 +127,11 @@ export class FramePlan {
  private staging=new Float32Array(INSTANCE_FLOATS*256);
  private stagingBatch=new Int32Array(256);
  private readonly corners=new Float64Array(24);
+ /** Scratch for projecting points, so no per-actor result object is made. */
+ readonly anchor:ScreenPoint={x:0,y:0,depth:0};
+ readonly next:ScreenPoint={x:0,y:0,depth:0};
+ readonly basis=newBasis();
+ readonly ray=newRay();
  private r=0;private g=0;private b=0;
 
  /** @internal */ begin():void {
@@ -179,18 +195,16 @@ export class FramePlan {
    this.quad(q[i*3],q[i*3+1],q[i*3+2],q[j*3],q[j*3+1],q[j*3+2],q[(j+4)*3],q[(j+4)*3+1],q[(j+4)*3+2],q[(i+4)*3],q[(i+4)*3+1],q[(i+4)*3+2]);
   }
  }
- /** @internal A screen-space rectangle (x, y, width, height in pixels from the view centre) laid on the ground. */
- bar(camera:ProjectionCamera,x:number,y:number,w:number,h:number,r:number,g:number,b:number):void {this.colour(r,g,b);this.screenQuad(camera,x,y,x+w,y,x+w,y+h,x,y+h);}
- /** @internal A tactical overlay quad at ground level whose corners are screen points (pixels from the view centre). */
- screenQuad(camera:ProjectionCamera,x1:number,y1:number,x2:number,y2:number,x3:number,y3:number,x4:number,y4:number):void {
-  const a=screenToGround(x1,y1,camera),b=screenToGround(x2,y2,camera),c=screenToGround(x3,y3,camera),d=screenToGround(x4,y4,camera);
-  this.quad(a.x,a.y,0,b.x,b.y,0,c.x,c.y,0,d.x,d.y,0);
- }
+ /** @internal A rectangle (x, y, width, height) in centred screen pixels, for the overlay pass. */
+ bar(x:number,y:number,w:number,h:number,r:number,g:number,b:number):void {this.colour(r,g,b);this.quad(x,y,0,x+w,y,0,x+w,y+h,0,x,y+h,0);}
+ /** @internal A quad whose corners are centred screen pixels, for the overlay pass. */
+ screenQuad(x1:number,y1:number,x2:number,y2:number,x3:number,y3:number,x4:number,y4:number):void {this.quad(x1,y1,0,x2,y2,0,x3,y3,0,x4,y4,0);}
 }
 
 /**
- * Plans one frame into `out` (created if omitted) and returns it. Actors are culled by distance to the camera centre and
- * their parts by on-screen size (`visibleParts`); the result is one instanced batch per distinct mesh.
+ * Plans one frame into `out` (created if omitted) and returns it. Actors are culled by their bounding sphere against the view
+ * frustum and their parts by projected size (`visibleParts`, at the actor's distance); the result is one instanced batch per
+ * distinct mesh. Health bars and path markers are placed with the same matrix and drawn in a screen-space pass.
  */
 export function planFrame(scene:PlanScene,camera:ProjectionCamera,view:ProjectionView,out:FramePlan=new FramePlan()):FramePlan {
  out.begin();
@@ -198,16 +212,15 @@ export function planFrame(scene:PlanScene,camera:ProjectionCamera,view:Projectio
  const sun=battlefieldSun(time,out.sun),weather=weatherAt(scene.simulationTime);
  sun.intensity*=1-weather.cloud;
  shadowMatrix(sun.direction,out.lightMatrix);
- viewProjection(camera,view,out.viewProj);
+ const m=viewProjection(camera,view,out.matrix);out.viewProj.set(m);screenProjection(view,out.overlayProj);frustumPlanes(m,out.planes);
 
  // Actors: instances per part, and a selection marker under every selected actor.
- const reach=Math.hypot(W,H)/camera.zoom+120;
  for(let n=0;n<actors.length;n++){
   const a=actors[n];
   if(a.embarkedIn)continue;
-  if(Math.hypot(a.x-camera.x,a.y-camera.y)>reach)continue;
   const cos=Math.cos(a.angle),sin=Math.sin(a.angle),ground=surfaceHeight(a.x,a.y);
-  for(const {part} of visibleParts(a,time,camera.zoom)){
+  if(!sphereInFrustum(out.planes,a.x,a.y,ground,actorRadius(a,time)))continue;
+  for(const {part} of drawnParts(a,time,m,view,ground)){
    out.stage(out.batchFor(part.faces),a.x+part.x*cos-part.y*sin,a.y+part.x*sin+part.y*cos,ground+part.z,a.angle+part.angle,part.pitch??0);
   }
   if(a.selected){const f=footprint(a.kind),structure=catalog[a.kind].domain==='structure';out.box(a,-.2,(structure?60:f.length)+5,(structure?45:f.width)+5,.3,.8,.85,.45);}
@@ -239,7 +252,7 @@ export function planFrame(scene:PlanScene,camera:ProjectionCamera,view:Projectio
  out.sceneVertices=out.vertexCount;
 
  // Transparent particle layers, drawn depth-tested over the opaque scene.
- const cs=Math.cos(camera.rotation),sn=Math.sin(camera.rotation);
+ const b=cameraBasis(camera,out.basis);
  for(let k=0;k<PARTICLE_KINDS.length;k++){
   const kind=PARTICLE_KINDS[k],range=out.particleRanges[k],soft=kind==='smoke'||kind==='dust';
   range.first=out.vertexCount;range.opacity=soft?.28:.85;
@@ -247,9 +260,10 @@ export function planFrame(scene:PlanScene,camera:ProjectionCamera,view:Projectio
    if(q.kind!==kind||!inVision(scene.vision,q.x,q.y))continue;
    const t=q.age/q.life,r=q.size*(soft?1+t*2:1-t*.6);
    if(kind==='smoke')out.colour(.24+t*.12,.24+t*.12,.24+t*.12);else if(kind==='dust')out.colour(.55,.43,.29);else if(kind==='debris')out.colour(.25,.22,.18);else out.colour(1,.75*(1-t),.12);
+   // A disc facing the camera: spanned by its right and up vectors.
    for(let j=0;j<8;j++){
-    const a=j*Math.PI/4,b=(j+1)*Math.PI/4;
-    out.tri(q.x,q.y,q.z,q.x+r*Math.cos(a)*cs,q.y-r*Math.cos(a)*sn,q.z+r*4*Math.sin(a),q.x+r*Math.cos(b)*cs,q.y-r*Math.cos(b)*sn,q.z+r*4*Math.sin(b));
+    const a=j*Math.PI/4,c1=r*Math.cos(a),s1=r*Math.sin(a),c2=r*Math.cos(a+Math.PI/4),s2=r*Math.sin(a+Math.PI/4);
+    out.tri(q.x,q.y,q.z,q.x+b.rx*c1+b.ux*s1,q.y+b.ry*c1+b.uy*s1,q.z+b.rz*c1+b.uz*s1,q.x+b.rx*c2+b.ux*s2,q.y+b.ry*c2+b.uy*s2,q.z+b.rz*c2+b.uz*s2);
    }
   }
   range.count=out.vertexCount-range.first;
@@ -258,7 +272,10 @@ export function planFrame(scene:PlanScene,camera:ProjectionCamera,view:Projectio
  // Rain streaks.
  out.rain.first=out.vertexCount;out.colour(.62,.72,.8);
  for(let i=0;i<Math.floor(weather.rain*240);i++){
-  const x=camera.x+((i*137.51)%W-W/2)/camera.zoom,y=camera.y+((i*97.31+time*.22)%H-H/2)/camera.zoom,z=surfaceHeight(x,y)+18;
+  // A fixed pattern over the screen, dropped onto the ground plane where each screen position looks.
+  const r=screenRay((i*137.51)%W-W/2,(i*97.31+time*.22)%H-H/2,camera,view,out.ray);
+  if(!(r.dz<0))continue;
+  const t=-r.oz/r.dz,x=r.ox+r.dx*t,y=r.oy+r.dy*t,z=surfaceHeight(x,y)+18;
   if(!inVision(scene.vision,x,y))continue;
   out.tri(x,y,z,x+.35,y,z,x-weather.windX*.4,y-weather.windY*.4,z+9);
  }
@@ -268,25 +285,28 @@ export function planFrame(scene:PlanScene,camera:ProjectionCamera,view:Projectio
  out.overlay.first=out.vertexCount;
  for(const a of actors){
   if(a.embarkedIn||a.hp<=0)continue;
-  const domain=catalog[a.kind].domain,ground=surfaceHeight(a.x,a.y);
-  const q=projectPoint(a.x,a.y,ground+(domain==='aircraft'?36:domain==='structure'?32:12),camera);
+  const ground=surfaceHeight(a.x,a.y);
+  const q=projectToScreen(m,view,a.x,a.y,anchorHeight(a),out.anchor);
+  if(!q)continue;
   if(q.x<-W/2-30||q.x>W/2+30||q.y<-H/2-30||q.y>H/2+30)continue;
   if(a.selected||a.hp<a.maxHp){
    const fraction=Math.max(0,Math.min(1,a.hp/a.maxHp));
-   out.bar(camera,q.x-16,q.y-9,32,5,.07,.08,.08);
-   if(fraction>.5)out.bar(camera,q.x-15,q.y-8,30*fraction,3,.25,.8,.35);else out.bar(camera,q.x-15,q.y-8,30*fraction,3,.9,.35,.2);
+   out.bar(q.x-16,q.y-9,32,5,.07,.08,.08);
+   if(fraction>.5)out.bar(q.x-15,q.y-8,30*fraction,3,.25,.8,.35);else out.bar(q.x-15,q.y-8,30*fraction,3,.9,.35,.2);
   }
   if(a.selected&&(a.cargoIds.length||a.cargo)){
    const cap=a.kind==='apc'?1:a.kind==='transport'?4:a.kind==='landingCraft'?50:100;
-   out.bar(camera,q.x-16,q.y-3,32,4,.07,.08,.08);out.bar(camera,q.x-15,q.y-2,30*Math.min(1,(a.kind==='harvester'?a.cargo:a.cargoIds.length)/cap),2,.85,.7,.2);
+   out.bar(q.x-16,q.y-3,32,4,.07,.08,.08);out.bar(q.x-15,q.y-2,30*Math.min(1,(a.kind==='harvester'?a.cargo:a.cargoIds.length)/cap),2,.85,.7,.2);
   }
   if(a.selected&&a.team==='blue'){
-   let prev=projectPoint(a.x,a.y,ground,camera);
+   // The path as a one-pixel-wide band between projected waypoints; a point behind the camera breaks the line.
+   const next=out.next;let px=0,py=0,have=projectToScreen(m,view,a.x,a.y,ground,next)!==null;
+   if(have){px=next.x;py=next.y;}
    for(const waypoint of a.path??(a.targetX!==undefined&&a.targetY!==undefined?[{x:a.targetX,y:a.targetY}]:[])){
-    const next=projectPoint(waypoint.x,waypoint.y,surfaceHeight(waypoint.x,waypoint.y),camera);
-    const dx=next.x-prev.x,dy=next.y-prev.y,len=Math.hypot(dx,dy);
-    if(len>0){const nx=-dy/len,ny=dx/len;out.colour(.65,.8,.35);out.screenQuad(camera,prev.x+nx,prev.y+ny,next.x+nx,next.y+ny,next.x-nx,next.y-ny,prev.x-nx,prev.y-ny);}
-    prev=next;
+    if(!projectToScreen(m,view,waypoint.x,waypoint.y,surfaceHeight(waypoint.x,waypoint.y),next)){have=false;continue;}
+    const dx=next.x-px,dy=next.y-py,len=Math.hypot(dx,dy);
+    if(have&&len>0){const ux=-dy/len,uy=dx/len;out.colour(.65,.8,.35);out.screenQuad(px+ux,py+uy,next.x+ux,next.y+uy,next.x-ux,next.y-uy,px-ux,py-uy);}
+    px=next.x;py=next.y;have=true;
    }
   }
  }

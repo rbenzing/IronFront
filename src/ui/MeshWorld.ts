@@ -25,6 +25,8 @@ export function meshRenderer(canvas:HTMLCanvasElement){
    particles.update(time,actors,effects,visible);
    renderer.execute(planFrame(scene,camera,view,plan),canvas.width,canvas.height);
   },
+  /** The canvas size in CSS pixels as of the last draw: what picking projects with. */
+  view,
   dispose(){renderer.dispose();},
  };
 }

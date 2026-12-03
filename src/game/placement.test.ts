@@ -80,9 +80,9 @@ describe('area selection',()=>{
   const game=new GameEngine();
   const a=game.spawn('rifle','blue',600,600),b=game.spawn('rifle','blue',700,600),hq=game.actors.find(x=>x.kind==='command')!;
   hq.selected=true;
-  game.selectInArea((x)=>x<650);
+  game.selectInArea(a=>a.x<650);
   expect(a.selected).toBe(true);expect(b.selected).toBe(false);expect(hq.selected).toBe(false);
-  game.selectInArea((x)=>x>650,true);
+  game.selectInArea(a=>a.x>650,true);
   expect(a.selected).toBe(true);expect(b.selected).toBe(true);
  });
 });

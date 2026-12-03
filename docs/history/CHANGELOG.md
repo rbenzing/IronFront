@@ -16,21 +16,39 @@ the [roadmap](../roadmap.md).
 
 ---
 
-## Unreleased — units arrive instead of circling
+## Unreleased — the battlefield is seen through a perspective orbit camera
+
+- **The battlefield is seen from an elevated, angled perspective camera.** The
+  overhead view is replaced. The view can be turned, tilted and orbited, and
+  the wheel zooms toward the cursor. The controls are listed in the
+  [UI design](../ui/README.md#controls-reference), and the decision is
+  [ADR-0025](../adr/0025-the-battlefield-is-viewed-through-a-perspective-orbit-camera.md),
+  which supersedes [ADR-0016](../adr/0016-view-bounded-eased-camera-zoom.md).
+- **Box selection and clicks match what is drawn.** A box selects the units
+  drawn inside it, aircraft included. A click picks the unit drawn under it.
+  A click near the coast lands on the water that is drawn there.
+- **Review history.** The change was reviewed before acceptance. An architecture
+  review and two code reviews failed it. They found: aircraft were missed by box
+  selection (twice); picking used a different moment from the one on screen;
+  panning drifted on raised ground; and a click at the shore landed on the land
+  rather than the drawn water. Two remediations fixed these. The result was
+  confirmed in a browser at the default pose and at distance 200 with pitch 35°.
+- **Validation:** `npm run check` exits 0 on an isolated copy of the committed source plus this change: lint clean, 1,025 tests in 52 files, the long suite 91 tests in 4 files, strict build. In the browser, box selection and click picking match the drawn units at the opening pose and close up (distance 200, pitch 35°), aircraft included.
+## Unreleased — the asset pipeline: model parser, checked manifest, first model
 
 - **Models have one checked path in.** A model is a glTF 2.0 binary in
   `public/models/`, with one entry in `assets/manifest.json`. A project-built
   model comes from a Blender script in `assets/source/`, and `npm run assets`
   rebuilds it. The gate in `npm run check` refuses an unapproved licence, a hash
   mismatch, a missing field, a model over its class budget, and a model file
-  outside `public/models/`. How to add one: [adding a model](architecture/assets.md).
+  outside `public/models/`. How to add one: [adding a model](../architecture/assets.md).
 - **A model parser.** `src/render/glb.ts` reads a restricted glTF 2.0 binary
   profile and refuses anything outside it. Nothing draws a model in the game yet;
   loading into the renderer is the next step.
 - **First model:** `tank-generic`, a generic main battle tank built by a project
   script. It has 17 nodes, 860 triangles and is 45,416 bytes. Its licence is the
   project's. The credits are in `public/models/CREDITS.txt`.
-- **Decision:** [ADR-0024](adr/0024-models-are-gltf-2-0-binaries-from-licence-cleared-sources-or-project-scripts-each-listed-in-a-checked-manifest.md)
+- **Decision:** [ADR-0024](../adr/0024-models-are-gltf-2-0-binaries-from-licence-cleared-sources-or-project-scripts-each-listed-in-a-checked-manifest.md)
   (Proposed) sets the licence and provenance policy.
 - **Review:** three security reviews of the pipeline. The second found that small
   hostile files could retain 781 MB and make the bounds computation take 14.6 s;
@@ -40,6 +58,8 @@ the [roadmap](../roadmap.md).
 - **Validation:** `npm run check` exits 0 on an isolated copy of the committed
   source with this change, 2026-12-03. Fast suite: 888 tests in 48 files, all
   passing. Long battle: 66 tests, all passing. Strict build passes.
+## Unreleased — units arrive instead of circling
+
 - **Arrival:** a vehicle or aircraft ordered to a point it cannot turn onto
   used to orbit that point for ever. Units now arrive. This covers ships and
   aircraft as well as ground units.

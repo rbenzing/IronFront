@@ -109,8 +109,8 @@ export function createGlRenderer(gl:WebGL2RenderingContext,terrain:Float32Array)
    if(plan.rain.count>0)drawRange(plan.rain);
    gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1f(opacityLoc,1);
 
-   // Screen-aligned overlays over everything.
-   if(plan.overlay.count>0){gl.uniform1i(unlitLoc,1);gl.disable(gl.DEPTH_TEST);drawRange(plan.overlay);gl.enable(gl.DEPTH_TEST);}
+   // Screen-space overlays over everything: their vertices are pixels, so they use the pixel matrix, not the camera's.
+   if(plan.overlay.count>0){gl.uniformMatrix4fv(viewProjLoc,false,plan.overlayProj);gl.uniform1i(unlitLoc,1);gl.disable(gl.DEPTH_TEST);drawRange(plan.overlay);gl.enable(gl.DEPTH_TEST);}
   },
   dispose(){
    gl.deleteFramebuffer(shadowFramebuffer);gl.deleteTexture(shadowTexture);gl.deleteTexture(shadowDummy);

@@ -1,8 +1,8 @@
 # ADR-0025: The battlefield is viewed through a perspective orbit camera
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-03
-- **Build:** None yet. Takes effect with WP-047 (the camera package), when that package is accepted.
+- **Build:** WP-047 (commit to be recorded by the orchestrator)
 
 ## Context
 
@@ -46,23 +46,33 @@ Alternatives considered:
 2. Every screen-to-world and world-to-screen mapping uses `viewProjection`
    (`src/render/math.ts`) or its inverse. Ray casts use `screenRay` and
    `rayTerrain` (`src/render/Camera.ts`). No second projection is written.
+   The ground a ray meets is the surface the renderer draws: analytic land
+   north of y = 640, the drawn terrain mesh from y = 660 south, and a blend
+   between them (`rayHeight`). The coast line is `COAST_Y` in
+   `src/game/terrain.ts`, and the camera reads it from there.
 3. The pose is presentation state. It is never saved and never read by `src/game/`.
 4. Overlays (health bars, placement markers, and similar) are screen-space quads
    anchored at projected world points. They are not occluded by terrain and are
    limited only by fog. `screenProjection` maps those pixels; it is not a second
    world projection.
 5. Picking compares depth along the view axis, and the nearest hit wins. It uses
-   the camera and view of the frame that was drawn, not the current pose.
-6. Controls:
+   the camera, view and time of the frame that was drawn (`PresentedScene.pick`),
+   not the current pose.
+6. Controls, as built in `src/ui/worldInput.ts` and listed in `src/ui/Menu.tsx`:
    - arrow keys and on-screen buttons pan, and middle-drag pans with the grabbed
      ground kept under the cursor;
-   - the wheel zooms toward the cursor with the 90 ms eased zoom and the Smooth
-     Zoom option;
-   - Q and E rotate, and PageUp and PageDown tilt, in fixed steps;
+   - the wheel zooms toward the cursor, eased over 90 ms when the Smooth Zoom
+     option is on;
+   - Q and E rotate the view by 15°, and Page Up and Page Down tilt it by 5°,
+     flatter and steeper;
    - Shift with middle-drag orbits;
    - Home resets the pose.
-7. Box selection selects what is drawn. A unit is in the box when its drawn
-   anchor (the same anchor as its health bar) projects inside the box. This
+7. Box selection selects what is drawn. A unit is in the box when its marquee
+   point projects inside the box. The marquee point is the centroid of the
+   vertices drawn for the unit (`marqueePoint` in `src/ui/worldInput.ts`, from
+   `drawnParts` in `src/render/MeshLOD.ts`), so it lies inside the picture at
+   any pose and heading. It is not the health-bar anchor: that stays
+   `anchorHeight` in `src/render/plan.ts`, and is used for the bar only. This
    applies to aircraft too.
 
 **Relations to other records:**
@@ -73,7 +83,8 @@ Alternatives considered:
   anchored at the cursor, the 90 ms eased zoom, and the Smooth Zoom option.
 - **Extends [ADR-0015](0015-pointer-driven-input-with-screen-space-selection-and-engine-validated-placement.md).**
   It adds orbit drag and the tilt keys. Its "what you see is what you select"
-  now holds for aircraft, through the shared anchor.
+  now holds for aircraft, through the marquee point, which is the centroid of
+  the vertices drawn for the unit.
 - **Does not yet replace [ADR-0007](0007-picking-intersects-the-same-cpu-geometry-the-renderer-draws.md).**
   Its "highest world Z" rule and its `-worldZ/200` depth no longer describe
   picking: the nearest hit along the view axis wins. ADR-0007 stays Accepted
@@ -92,11 +103,12 @@ Alternatives considered:
 - **Good:** one projection serves the shader, the overlays and picking, so the
   three cannot disagree.
 - **Good:** the limits are argued in one file, and every module reads them from there.
-- **Cost:** picking is nearest-along-the-view-axis, not the old highest-Z rule,
-  and the ground under a click is found by searching along the ray for the
-  first terrain crossing. The search must not skip a narrow feature, and it
-  relies on the height range `GROUND_MIN`/`GROUND_MAX` being true for every
-  layout — both are pinned by tests.
+- **Cost:** picking is nearest-along-the-view-axis, not the old highest-Z rule.
+  The ground under a click is found by marching along the ray in 8-unit steps
+  and bisecting the first crossing (`rayTerrain`). Tests pin that the first
+  crossing is found on ridges 45 units wide and on the coast, and that the
+  surface stays inside `GROUND_MIN`..`GROUND_MAX` for Iron Valley and for seeded
+  maps. A new layout must keep that height band.
 - **Cost:** the near and far planes are limited by depth precision. The argument
   for NEAR = 40 is in `cameraLimits.ts`; it has not been measured on hardware.
 - **Rules out:** a camera whose bounds depend on the window size, and a second

@@ -47,7 +47,7 @@ Find your question; the link is the one place that answers it.
 - [adr/0013](adr/0013-shadows-use-a-depth-texture-shadow-map.md) — shadows use a depth-texture shadow map.
 - [adr/0014](adr/0014-viewport-fit-command-interface-with-a-1280x1024-minimum.md) — viewport-fit command interface with a 1280×1024 minimum.
 - [adr/0015](adr/0015-pointer-driven-input-with-screen-space-selection-and-engine-validated-placement.md) — pointer-driven battlefield input with screen-space selection and engine-validated placement.
-- [adr/0016](adr/0016-view-bounded-eased-camera-zoom.md) — view-bounded, eased camera zoom.
+- [adr/0016](adr/0016-view-bounded-eased-camera-zoom.md) — view-bounded, eased camera zoom (superseded by 0025).
 - [adr/0017](adr/0017-explored-terrain-memory-for-fog-of-war.md) — persistent explored-terrain memory for fog of war.
 - [adr/0018](adr/0018-title-and-pause-menus-with-a-single-local-persistence-module.md) — title and pause menus with a single local persistence module.
 - [adr/0019](adr/0019-mission-guide-derived-from-game-state.md) — mission guide derived from game state.
@@ -56,6 +56,7 @@ Find your question; the link is the one place that answers it.
 - [adr/0022](adr/0022-the-battlefield-is-drawn-from-interpolated-poses-of-one-presented-scene.md) — the battlefield is drawn from poses interpolated between simulation steps, from one presented scene shared by the renderer and picking.
 - [adr/0023](adr/0023-the-renderer-is-a-hand-written-3d-engine-a-pure-frame-plan-executed-by-a-thin-webgl2-layer.md) — the renderer is a hand-written 3D engine: a pure frame plan executed by a thin WebGL 2 layer.
 - [adr/0024](adr/0024-models-are-gltf-2-0-binaries-from-licence-cleared-sources-or-project-scripts-each-listed-in-a-checked-manifest.md) — models are glTF 2.0 binaries from licence-cleared sources or project scripts, each listed in a checked manifest.
+- [adr/0025](adr/0025-the-battlefield-is-viewed-through-a-perspective-orbit-camera.md) — the battlefield is viewed through a perspective orbit camera.
 
 ### Game design — what the game asks of the player
 

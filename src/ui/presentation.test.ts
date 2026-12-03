@@ -3,7 +3,9 @@ import {describe,it,expect} from 'vitest';
 import {GameEngine,SIM_STEP_MS,type Actor} from '../game/engine';
 import type {Projectile} from '../game/combat';
 import {buildScenario} from '../game/benchScenario';
-import {defaultCamera,projectPoint,surfaceHeight} from '../render/Camera';
+import {defaultCamera,surfaceHeight,worldToScreen,type Camera} from '../render/Camera';
+import {equipmentParts,transformPart} from '../render/EquipmentMeshes';
+import {pickMesh} from './MeshPicking';
 import {PresentedScene,advanceFrame,presentationOf,type Renderer,type WorldFrame} from './presentation';
 import {freshSeed,newCampaignEngine,newSandboxEngine} from './newGame';
 import worldSource from './World.tsx?raw';
@@ -82,7 +84,9 @@ describe('new games',()=>{
 });
 
 /** Records what the scene hands the renderer. */
-const recorder=()=>{const calls:{actors:Actor[];shots:Projectile[]}[]=[];const renderer:Renderer={draw:(actors,_t,_v,shots)=>{calls.push({actors:[...actors],shots:[...(shots??[])]});},dispose:()=>undefined};return {renderer,calls};};
+const recorder=()=>{const calls:{actors:Actor[];shots:Projectile[]}[]=[];const renderer:Renderer={draw:(actors,_t,_v,shots)=>{calls.push({actors:[...actors],shots:[...(shots??[])]});},dispose:()=>undefined,view:{width:1280,height:1024}};return {renderer,calls};};
+/** The canvas pixel (origin top-left) of the ground unit standing at (x, 500), three units up. */
+const canvasOf=(x:number,c:Camera,view:{width:number;height:number})=>{const s=worldToScreen(x,500,surfaceHeight(x,500)+3,c,view,{x:0,y:0,depth:0})!;return {x:s.x+view.width/2,y:s.y+view.height/2};};
 const frameOf=(engine:GameEngine):WorldFrame=>({actors:engine.actors,projectiles:engine.projectiles,effects:engine.effects,vision:[],ore:[],simulationTime:engine.tick,explored:()=>true});
 
 describe('PresentedScene',()=>{
@@ -108,19 +112,63 @@ describe('PresentedScene',()=>{
   expect(behind).toBeGreaterThan(0);
  });
  it('picks only from the presented pose: the posed position hits, the live position does not',()=>{
-  const engine=new GameEngine(),a=engine.spawn('rifle','blue',500,500),presentation=presentationOf(engine),{renderer}=recorder(),scene=new PresentedScene(renderer),c={...defaultCamera(),zoom:2};
+  const engine=new GameEngine(),a=engine.spawn('rifle','blue',500,500),presentation=presentationOf(engine),{renderer}=recorder(),scene=new PresentedScene(renderer),c={...defaultCamera(),x:510,y:500,distance:200};
   presentation.actors.capture(engine.actors);a.x=520;presentation.alpha=.5;
   scene.draw(presentation,frameOf(engine),0,c);
-  const at=(x:number)=>projectPoint(x,500,surfaceHeight(x,500)+10,c),shown=at(510),raw=at(520);
-  expect(scene.pick(shown.x,shown.y,c,0)?.id).toBe(a.id);
-  expect(scene.pick(shown.x,shown.y,c,0)).not.toBe(a);
-  expect(scene.pick(raw.x,raw.y,c,0)).toBeUndefined();
+  const at=(x:number)=>canvasOf(x,c,renderer.view),shown=at(510),raw=at(520);
+  expect(scene.pick(shown.x,shown.y)?.id).toBe(a.id);
+  expect(scene.pick(shown.x,shown.y)).not.toBe(a);
+  expect(scene.pick(raw.x,raw.y)).toBeUndefined();
  });
- it('picks nothing before the first draw',()=>{
-  expect(new PresentedScene(recorder().renderer).pick(0,0,defaultCamera(),0)).toBeUndefined();
+ it('picks nothing before the first draw, by an explicit check: every pixel, the centre included',()=>{
+  const {renderer}=recorder(),scene=new PresentedScene(renderer);
+  for(const [x,y] of [[0,0],[640,512],[10,10],[-5,1e9]])expect(scene.pick(x,y)).toBeUndefined();
+  // A renderer that has not measured its canvas yet (0 x 0) cannot be picked through, even after a draw.
+  const unmeasured:Renderer={draw:()=>undefined,dispose:()=>undefined,view:{width:0,height:0}},blank=new PresentedScene(unmeasured),engine=new GameEngine();engine.spawn('rifle','blue',500,500);
+  blank.draw(presentationOf(engine),frameOf(engine),0,defaultCamera());expect(blank.pick(0,0)).toBeUndefined();
+ });
+ it('picks with the camera and canvas of the frame on screen: a camera move or a resize before the next draw changes nothing',()=>{
+  const engine=new GameEngine(),a=engine.spawn('rifle','blue',500,500),presentation=presentationOf(engine),{renderer}=recorder(),scene=new PresentedScene(renderer),c={...defaultCamera(),x:510,y:500,distance:200};
+  presentation.actors.capture(engine.actors);
+  scene.draw(presentation,frameOf(engine),0,c);
+  const shown=canvasOf(500,c,renderer.view);expect(scene.pick(shown.x,shown.y)?.id).toBe(a.id);
+  // The live camera pans away and the canvas is resized (the renderer's view object is shared and mutated in place); the scene on screen is the old frame.
+  c.x+=300;c.distance=900;renderer.view.width=640;renderer.view.height=480;
+  expect(scene.pick(shown.x,shown.y)?.id).toBe(a.id);
+  // The next draw puts the new frame on screen, and picking follows it: the old pixel now sees ground elsewhere.
+  scene.draw(presentation,frameOf(engine),0,c);expect(scene.pick(shown.x,shown.y)).toBeUndefined();
+  const now=canvasOf(500,c,renderer.view);expect(scene.pick(now.x,now.y)?.id).toBe(a.id);
+ });
+ it('picks at the time of the frame drawn: a rotor blade where it was drawn is hit, and where it is not drawn is not',()=>{
+  const engine=new GameEngine(),heli=engine.spawn('helicopter','blue',620,450),presentation=presentationOf(engine),{renderer}=recorder(),scene=new PresentedScene(renderer);
+  const c:Camera={x:620,y:450,distance:200,yaw:0,pitch:35*Math.PI/180},T=1234,view=renderer.view,cos=Math.cos(heli.angle),sin=Math.sin(heli.angle),base=surfaceHeight(620,450);
+  presentation.actors.capture(engine.actors);
+  // A pixel at the centre of a blade face at time T that picks nothing at time 0: only the drawn time can hit it.
+  let found:{x:number;y:number}|null=null;
+  const at0=equipmentParts(heli,0),atT=equipmentParts(heli,T);
+  atT.forEach((part,i)=>{
+   if(found||part.angle===at0[i].angle)return;
+   for(const f of part.faces){
+    const pts=[f.a,f.b,f.c].map(v=>{const l=transformPart(part,v);return worldToScreen(620+l[0]*cos-l[1]*sin,450+l[0]*sin+l[1]*cos,base+l[2],c,view,{x:0,y:0,depth:0})!;});
+    const x=(pts[0].x+pts[1].x+pts[2].x)/3,y=(pts[0].y+pts[1].y+pts[2].y)/3;
+    if(pickMesh([heli],x,y,c,view,T)===heli&&pickMesh([heli],x,y,c,view,0)===undefined){found={x,y};break;}
+   }
+  });
+  expect(found).not.toBeNull();
+  scene.draw(presentation,frameOf(engine),T,c);
+  expect(scene.pick(found!.x+view.width/2,found!.y+view.height/2)?.id).toBe(heli.id);
+  // Drawn at time 0 the same pixel is empty.
+  scene.draw(presentation,frameOf(engine),0,c);
+  expect(scene.pick(found!.x+view.width/2,found!.y+view.height/2)).toBeUndefined();
+ });
+ it('a draw that throws leaves nothing to pick: the first pixel is undefined, not a NaN comparison',()=>{
+  const engine=new GameEngine();engine.spawn('rifle','blue',500,500);const presentation=presentationOf(engine);
+  const scene=new PresentedScene({draw:()=>{throw new Error('lost context');},dispose:()=>undefined,view:{width:0,height:0}});
+  expect(()=>scene.draw(presentation,frameOf(engine),0,defaultCamera())).toThrow('lost context');
+  expect(scene.pick(0,0)).toBeUndefined();
  });
  it('disposes the renderer',()=>{
-  let disposed=0;new PresentedScene({draw:()=>undefined,dispose:()=>{disposed++;}}).dispose();expect(disposed).toBe(1);
+  let disposed=0;new PresentedScene({draw:()=>undefined,dispose:()=>{disposed++;},view:{width:1,height:1}}).dispose();expect(disposed).toBe(1);
  });
 });
 
@@ -130,5 +178,7 @@ describe('World.tsx wiring',()=>{
  it('reaches the renderer and picking only through the scene, and never poses units itself',()=>{
   for(const forbidden of ['MeshPicking','MeshWorld','pickMesh','meshRenderer','.present(','PosePresenter','alpha'])expect(worldSource,forbidden).not.toContain(forbidden);
   expect(worldSource).toContain('openScene(');expect(worldSource).toContain('.draw(presentationRef.current');expect(worldSource).toContain('scene.current?.pick(');
+  // One reader of the canvas size, and picking takes only the pixel.
+  expect(worldSource).not.toContain('size()');expect(worldSource).toMatch(/scene\.current\?\.pick\([^,()]+,[^,()]+\)/);
  });
 });

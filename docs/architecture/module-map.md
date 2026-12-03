@@ -11,7 +11,7 @@ together at run time.
 | `engine.ts` | `GameEngine`: actors, the unit `catalog`, engagement rules (`canEngage`, `weaponMultiplier`), economy and power, build queue and placement, line laying, A* pathfinding, movement, vision and fog queries, harvesting, combat resolution, enemy planner, campaign progression, the seeded random-stream state, the fixed step (`SIM_STEP_MS`), save/restore | every other `game/` module, including `random.ts` |
 | `combat.ts` | Weapon profiles, ammunition loadouts, armor ratings, impact zones, penetration, subsystem damage, projectile creation and flight | types from `engine.ts` |
 | `physics.ts` | Mobility envelopes (acceleration, turn rate, reverse ratio) per chassis class; `integrateMotion` | types from `engine.ts` |
-| `terrain.ts` | Terrain layouts (`IRON_VALLEY`, seeded `randomTerrain`) and the active layout (`setTerrain`); elevation field, slope, terrain classification, chassis traction | types from `engine.ts` |
+| `terrain.ts` | Terrain layouts (`IRON_VALLEY`, seeded `randomTerrain`) and the active layout (`setTerrain`); elevation field, slope, terrain classification, chassis traction; `COAST_Y`, the y where the water starts, read by the camera's ground surface | types from `engine.ts` |
 | `weather.ts` | Rain/wind cycle from simulation time; wet-ground mobility; rain visibility factor | types only |
 | `geometry.ts` | Game-scale footprints derived from platform dimensions, oriented-box overlap, terrain line of sight, ride factor | `platforms.ts`, `terrain.ts` |
 | `formation.ts` | Group destination slots (`assignFormation`) and group pacing (`formationSpeedCaps`) | `geometry.ts` types |
@@ -44,7 +44,8 @@ are no runtime import cycles.
 | `newGame.ts` | Draws the seed of a new campaign or sandbox (`freshSeed`), the only use of `Math.random` in `src/ui/` | `game/engine.ts` |
 | `MeshWorld.ts` | The shell's side of the renderer. `meshRenderer(canvas)` creates the WebGL 2 context, sizes the canvas to its displayed size, advances the particles, and builds the terrain once per renderer. Each `draw` calls `planFrame` and then the GL layer's `execute`; `dispose` releases the GL resources. It holds no drawing logic of its own | `Particles`, `render/plan.ts`, `render/gl.ts`, `render/Camera.ts` (`defaultCamera`), `game/` types |
 | `Particles.ts` | Bounded (4096) seeded particle system: smoke, fire, dust, flash, debris; visual only | `render/Environment.ts`, `render/Camera.ts`, `render/plan.ts` (`ParticleKind` type) |
-| `MeshPicking.ts` | CPU picking against the same visible parts the renderer draws, projected by the same matrix; highest surface wins, and the first-listed unit wins a tie | `render/MeshLOD.ts`, `render/EquipmentMeshes.ts`, `render/Camera.ts`, `render/math.ts` |
+| `MeshPicking.ts` | CPU picking against the same visible parts the renderer draws, projected by the same matrix; the nearest hit along the view axis wins, and the first-listed unit wins a tie | `render/MeshLOD.ts`, `render/EquipmentMeshes.ts`, `render/Camera.ts`, `render/math.ts` |
+| `worldInput.ts` | Pointer and key maths for the battlefield: canvas pixel to ground (`groundAt`), the marquee point (the centroid of a unit's drawn vertices) and marquee containment, footprint outlines, line sites, and the camera key tables (`panKeys`, `orbitKeys`, `HOME_KEY`) | `render/Camera.ts`, `render/MeshLOD.ts`, `render/math.ts`, `render/plan.ts` |
 | `PlatformModels.ts` | `platformModelScale`: dimension-derived model proportions, used by the test `game/modelScale.test.ts` | `game/platforms.ts` |
 
 How these pieces behave for the player is described in the
@@ -56,13 +57,14 @@ The engine of [ADR-0023](../adr/0023-the-renderer-is-a-hand-written-3d-engine-a-
 
 | Module | Responsibility | Depends on |
 |---|---|---|
-| `math.ts` | `viewProjection`: the one view-projection matrix (today the oblique orthographic projection) used by the vertex shader, `projectPoint` and picking; `transformPoint` | — |
-| `plan.ts` | `planFrame`: a pure function from the presented scene and camera to the draw batches of every pass (shadow, colour, particles, rain, overlay), the reused instance and vertex data, and the `FrameStats` counters (draw calls, triangles, instances). `buildTerrainVertices` builds the static ground each time it is called. Touches no DOM and no WebGL | `game/` types and pure functions, `Camera.ts`, `Environment.ts`, `Lighting.ts`, `Shadow.ts`, `MeshLOD.ts`, `EquipmentMeshes.ts` (type), `math.ts` |
+| `cameraLimits.ts` | The orbit camera's limits and projection constants (field of view, pitch and distance limits, near and far planes, default pose, terrain height band `GROUND_MIN`/`GROUND_MAX`): the only place they are written | — |
+| `math.ts` | `viewProjection`: the one perspective view-projection matrix, from the camera pose, used by the vertex shader, `projectToScreen` and picking; `cameraBasis`; `frustumPlanes`; `transformPoint` | `cameraLimits.ts` |
+| `plan.ts` | `planFrame`: a pure function from the presented scene and camera to the draw batches of every pass (shadow, colour, particles, rain, overlay), the reused instance and vertex data, and the `FrameStats` counters (draw calls, triangles, instances). `buildTerrainVertices` builds the static ground each time it is called. Overlay anchors use `anchorHeight` for the health bar. Touches no DOM and no WebGL | `game/` types and pure functions, `Camera.ts`, `cameraLimits.ts`, `Environment.ts`, `Lighting.ts`, `Shadow.ts`, `MeshLOD.ts`, `EquipmentMeshes.ts` (type), `math.ts` |
 | `gl.ts` | `createGlRenderer(gl, terrain)`: compiles the shaders, uploads the terrain, and returns `execute(plan, width, height)` and `dispose()`. The only code that calls `gl` for the battlefield. It decides nothing about what is drawn | `plan.ts` (types and constants), `EquipmentMeshes.ts` (type) |
 | `frameBudgets.ts` | `FRAME_BUDGET`: 600 draw calls and 1,500,000 triangles per frame over every pass; `frameBudgetViolations` lists each limit a `FrameStats` exceeds | `plan.ts` (type) |
-| `Camera.ts` | Orthographic overhead camera: project (through the engine's one matrix), inverse-project to ground (elevation-aware), pan, zoom-about-cursor, clamping; world size 1240 × 900 | `math.ts`, `game/terrain.ts` |
+| `Camera.ts` | Orbit camera (`Camera` pose): `screenRay` through a pixel, `rayTerrain` and `rayHeight` for the ground a ray meets, `drawnHeight` for the drawn mesh, `worldToScreen`, `panCamera` (grabbed ground stays under the cursor), `zoomCamera` (about the cursor), `orbitCamera` (turn and tilt), `clampCamera`; world size 1240 × 900 | `math.ts`, `cameraLimits.ts`, `game/terrain.ts` |
 | `EquipmentMeshes.ts` | Procedural triangle meshes for every catalog kind, split into parts with local transforms; per-kind/team geometry cache | `Suspension.ts`, `game/geometry.ts` |
-| `MeshLOD.ts` | Screen-space component omission: drops parts smaller than ~1.5 px, keeps everything on selected actors | `EquipmentMeshes.ts` |
+| `MeshLOD.ts` | Screen-space component omission: drops parts smaller than ~1.5 px, keeps everything on selected actors. `drawnParts` is the one list of parts drawn for a unit at a pose, shared by the plan, picking and the marquee point | `EquipmentMeshes.ts` |
 | `Lighting.ts` | Render-only sun cycle (240 s) | none |
 | `Shadow.ts` | Orthographic light-space matrix enclosing the map | none |
 | `Environment.ts` | Deterministic decorative vegetation; re-exports `weatherAt` | `game/terrain.ts`, `game/weather.ts` |
@@ -76,7 +78,10 @@ The engine of [ADR-0023](../adr/0023-the-renderer-is-a-hand-written-3d-engine-a-
 ## Tests
 
 Tests sit beside the code as `*.test.ts`. See the
-[testing strategy](testing.md).
+[testing strategy](testing.md). The camera and input tests added with the orbit
+camera are `src/render/plan.camera.test.ts`, `src/ui/worldInput.test.ts`,
+`src/ui/MeshPicking.r1.test.ts` and `src/game/selection.test.ts` (the box
+selection rules of `GameEngine.selectInArea`).
 
 ## Build and tooling
 

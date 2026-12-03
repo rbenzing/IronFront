@@ -1,6 +1,6 @@
 # ADR-0016: View-bounded, eased camera zoom
 
-- **Status:** Accepted
+- **Status:** Superseded by ADR-0025
 - **Date:** 2026-11-30
 
 ## Context

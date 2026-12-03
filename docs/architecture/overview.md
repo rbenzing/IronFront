@@ -146,14 +146,15 @@ All battlefield input arrives at the `<canvas>` in `World.tsx`. The
 | Input | Path |
 | ----- | ---- |
 | LMB click | `pickMesh` (CPU triangle intersection, `MeshPicking.ts`) → `onSelect` → `engine.selectById` (a miss passes an ID that matches nothing, so the selection clears unless Shift is held) |
-| LMB drag | marquee in screen space → `onAreaSelect` → `engine.selectInArea` with a screen-space containment test, so camera rotation is respected |
+| LMB drag | marquee in screen space → `onAreaSelect` → `engine.selectInArea` with a containment test on each unit's marquee point (the centroid of its drawn vertices), so what is in the box is what is drawn |
 | LMB in placement mode | `onPlace` → `engine.place`; dragged with a line kind → `onPlaceLine` → `engine.placeLine` |
 | RMB | `onCommand` → `engine.command` (formation move / engage); in placement mode → `engine.cancelPlacement` |
-| Wheel, middle-drag, arrow keys | camera only (`render/Camera.ts`), never reaches the engine |
+| Wheel, middle-drag, arrow keys, rotate and tilt keys | camera only (`render/Camera.ts`, `ui/worldInput.ts`), never reaches the engine |
 
-Screen points become ground points through `screenToGround`, which inverts the
-orthographic projection and, for picking, bisects against terrain height so
-elevated ground maps to the right cell. Keyboard shortcuts that affect the game
+Screen points become ground points through `screenToGround`: a ray from the eye
+through the pixel (`screenRay`) is marched against the drawn terrain surface
+(`rayTerrain`), so a click lands on the ground that is drawn there. The camera
+and view used are those of the frame on screen. Keyboard shortcuts that affect the game
 (`A`, `Space`, `Ctrl+S`, `Esc`) are handled in `App.tsx`. The full bindings
 reference belongs to the [UI documentation](../ui/README.md).
 

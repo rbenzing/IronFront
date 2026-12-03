@@ -79,13 +79,15 @@ function expectFrame(plan:FramePlan,draws:DrawSnapshot[],rec:Rec){
   const r=ranges[i];
   expect(d).toMatchObject({call:'drawArrays',first:r.first,count:r.count,framebuffer:null,viewport:[0,0,W,H],depthMask:false,blendFunc:['SRC_ALPHA','ONE_MINUS_SRC_ALPHA']});
   expect(d.caps).toEqual(['BLEND','DEPTH_TEST']);
-  expect(d.uniforms).toMatchObject({unlit:1,opacity:r.opacity,instanced:0,shadowPass:0});
+  expect(d.uniforms).toMatchObject({unlit:1,opacity:r.opacity,instanced:0,shadowPass:0,viewProj:Array.from(plan.viewProj)});
   expectVertexLayout(d,plan.vertices,plan.vertexCount,checked);
  });
  expect(particles.map(d=>d.first)).toEqual(plan.particleRanges.filter(r=>r.count>0).map(r=>r.first));
  overlay.forEach(d=>{
   expect(d).toMatchObject({call:'drawArrays',first:plan.overlay.first,count:plan.overlay.count,framebuffer:null,viewport:[0,0,W,H],depthMask:true});
-  expect(d.caps).toEqual([]);expect(d.uniforms).toMatchObject({unlit:1,opacity:1,instanced:0});
+  expect(d.caps).toEqual([]);expect(d.uniforms).toMatchObject({unlit:1,opacity:1,instanced:0,viewProj:Array.from(plan.overlayProj)});
+  // The overlay's vertices are pixels: its matrix is the pixel matrix, not the camera's.
+  expect(d.uniforms.viewProj).not.toEqual(Array.from(plan.viewProj));
   expectVertexLayout(d,plan.vertices,plan.vertexCount,checked);
  });
  expect(rec.errors).toEqual([]);

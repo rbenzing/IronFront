@@ -31,7 +31,7 @@ stood that day. Each one names the build where the decision took effect.
 | [0013](0013-shadows-use-a-depth-texture-shadow-map.md) | Shadows use a single depth-texture shadow map over the whole battlefield | Accepted |
 | [0014](0014-viewport-fit-command-interface-with-a-1280x1024-minimum.md) | Viewport-fit command interface with a 1280×1024 minimum | Accepted |
 | [0015](0015-pointer-driven-input-with-screen-space-selection-and-engine-validated-placement.md) | Pointer-driven battlefield input with screen-space selection and engine-validated placement | Accepted |
-| [0016](0016-view-bounded-eased-camera-zoom.md) | View-bounded, eased camera zoom | Accepted |
+| [0016](0016-view-bounded-eased-camera-zoom.md) | View-bounded, eased camera zoom | Superseded by ADR-0025 |
 | [0017](0017-explored-terrain-memory-for-fog-of-war.md) | Persistent explored-terrain memory for fog of war | Accepted |
 | [0018](0018-title-and-pause-menus-with-a-single-local-persistence-module.md) | Title and pause menus with a single local persistence module | Accepted |
 | [0019](0019-mission-guide-derived-from-game-state.md) | Mission guide derived from game state | Accepted |
@@ -40,7 +40,7 @@ stood that day. Each one names the build where the decision took effect.
 | [0022](0022-the-battlefield-is-drawn-from-interpolated-poses-of-one-presented-scene.md) | The battlefield is drawn from poses interpolated between simulation steps, from one presented scene shared by the renderer and picking | Accepted |
 | [0023](0023-the-renderer-is-a-hand-written-3d-engine-a-pure-frame-plan-executed-by-a-thin-webgl2-layer.md) | The renderer is a hand-written 3D engine: a pure frame plan executed by a thin WebGL 2 layer | Accepted |
 | [0024](0024-models-are-gltf-2-0-binaries-from-licence-cleared-sources-or-project-scripts-each-listed-in-a-checked-manifest.md) | Models are glTF 2.0 binaries from licence-cleared sources or project scripts, each listed in a checked manifest | Proposed |
-| [0025](0025-the-battlefield-is-viewed-through-a-perspective-orbit-camera.md) | The battlefield is viewed through a perspective orbit camera | Proposed |
+| [0025](0025-the-battlefield-is-viewed-through-a-perspective-orbit-camera.md) | The battlefield is viewed through a perspective orbit camera | Accepted |
 
 New records continue from **0026**; append a row to the end of this table for
 each.

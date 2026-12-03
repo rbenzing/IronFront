@@ -1,12 +1,12 @@
 /** TEST HELPERS, not production code: seeded scenes for the plan, GL and shell tests. */
 import {GameEngine,catalog,type Actor,type Kind,type OreField} from '../game/engine';
 import type {Projectile} from '../game/combat';
+export {defaultCamera} from './Camera';
 import {buildTerrainVertices,type PlanParticle,type PlanScene} from './plan';
 
 export const kinds=Object.keys(catalog) as Kind[];
 export const staticTerrain=buildTerrainVertices();
 export const rng=(seed:number)=>()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
-export const defaultCamera=()=>({x:620,y:450,zoom:1,rotation:0});
 export const BIG_VIEW={width:1280,height:1024};
 
 export const sceneOf=(actors:readonly Actor[],extra:Partial<PlanScene>={}):PlanScene=>({actors,time:0,simulationTime:0,vision:[],shots:[],ore:[],particles:[],terrain:staticTerrain,...extra});
@@ -41,7 +41,7 @@ export function richScene(seed:number){
  const particles:PlanParticle[]=Array.from({length:80},(_,i)=>({kind:PARTICLE_KINDS[i%5],x:random()*1240,y:random()*900,z:random()*10,age:random()*.4,life:.5,size:1+random()*4}));
  const vision=Array.from({length:3},()=>({x:random()*1240,y:random()*900,radius:150+random()*300}));
  const explored=seed%2?(x:number,y:number)=>(Math.floor(x/40)+Math.floor(y/40))%3!==0:undefined;
- const camera={x:300+random()*600,y:250+random()*400,zoom:.6+random()*1.4,rotation:random()*6.28},view={width:500+Math.floor(random()*900),height:400+Math.floor(random()*500)};
+ const camera={x:300+random()*600,y:250+random()*400,distance:350+random()*1100,yaw:random()*6.28-3.14,pitch:(35+random()*45)*Math.PI/180},view={width:500+Math.floor(random()*900),height:400+Math.floor(random()*500)};
  const time=Math.floor(random()*200000),simulationTime=seed%2?120000+random()*50000:30000+random()*30000;
  const scene=sceneOf(e.actors,{time,simulationTime,vision,shots,ore,particles,explored});
  return {scene,camera,view};

@@ -32,7 +32,7 @@ The owner settled three questions about this target on 2026-12-01:
 
 | GA needs | Today | Distance |
 |---|---|---|
-| A large landscape map | One 1240 × 900 map; the world size is a constant shared by camera, terrain and renderer; overhead orthographic camera | World size as data, terrain and rendering in chunks, a spatial index, pathfinding that scales, fog at scale |
+| A large landscape map | One 1240 × 900 map; the world size is a constant shared by camera, terrain and renderer; perspective orbit camera | World size as data, terrain and rendering in chunks, a spatial index, pathfinding that scales, fog at scale |
 | A computer opponent worth fighting | A fixed build order that sends vehicles at the HQ | A strategic economy, a tactical planner, difficulty levels |
 | Cities and roads | Roads, walls and conduits as line infrastructure; no civilian structures | A road network the simulation routes on; seeded generation of cities into the landscape; destructible city buildings |
 | A modern 2020+ roster | 48 types, many modelled on named platforms; carrier and submarine roles incomplete | Roster audit by era; the missing roles |
@@ -49,13 +49,13 @@ The milestone order and the questions that still need the owner's decision are k
 | Check | Result |
 |---|---|
 | `npm run check` (2026-12-03) | exits 0. Runs `npm run lint`, `npm test`, `npm run test:long`, the strict type check and the production bundle |
-| `npm test` (Vitest 3, fast suite) | **888 tests in 48 files, all passing**, about 9 s. Excludes the long battle. Includes the asset gate, which `npm run check` runs through `tools/assets/manifest.test.mjs` |
-| `npm run test:long` (long-battle harness, `src/game/longBattle.test.ts`) | **66 tests in 1 file, all passing**, about 75–100 s |
+| `npm test` (Vitest 3, fast suite) | **1,025 tests in 52 files, all passing**, about 8 s. Excludes the long suite (`*.long.test.*`). Includes the asset gate, which `npm run check` runs through `tools/assets/manifest.test.mjs` |
+| `npm run test:long` (long suite: the long-battle harness `src/game/longBattle.test.ts` plus the exhaustive arrival, economy and parser-fuzz proofs in `*.long.test.*`) | **91 tests in 4 files, all passing**, about 55 s |
 | `npm run bench` (engine step benchmark, not part of the gate) | runs, about 70 s. Measurements are in the [performance log](../orchestration/performance.md) |
 | Strict type check (`tsc -b`) | passes |
 | Production bundle (`vite build`) | builds |
 | Lint (`npm run lint`, ESLint 9 flat config) | passes, 0 problems. Enforces JS and TypeScript recommended rules, the two classic react-hooks rules, and the [ADR-0001](adr/0001-simulation-is-plain-typescript-independent-of-react-and-rendering.md) import boundary for `src/game/` (one exempt test file). The React Compiler purity rules are not adopted. |
-| Browser / GPU play-test | Playwright against the dev server, 2026-12-01: new campaign starts, WebGL 2 battlefield draws, Ctrl+S saves, wheel zoom and arrow-key pan work, no console errors. No long play-test. Earlier interface checks at 1280×1024 and 1920×1080 are in [UI verification](ui/README.md#verification). On 2026-12-01 the fixed-step loop was checked in a real browser on a 120 Hz display: drawn positions changed on every frame while the engine moved on 32 of 180 of them, pause froze the picture and resume carried it on with no backward jump, and a save wrote schema 12 with load restoring the same seed, clock and unit count. |
+| Browser / GPU play-test | Playwright against the dev server, 2026-12-03 (perspective camera): sandbox with spawned fighter, bomber, helicopter and tank — box select and click pick match the drawn units at the opening pose and at distance 200 / pitch 35° (aircraft at several headings), Page Up / Page Down tilt, wheel zoom toward the cursor, middle-drag pan keeps the grabbed ground, Home resets; no console errors. Earlier, 2026-12-01: new campaign starts, WebGL 2 battlefield draws, Ctrl+S saves, wheel zoom and arrow-key pan work, no console errors. No long play-test. Earlier interface checks at 1280×1024 and 1920×1080 are in [UI verification](ui/README.md#verification). On 2026-12-01 the fixed-step loop was checked in a real browser on a 120 Hz display: drawn positions changed on every frame while the engine moved on 32 of 180 of them, pause froze the picture and resume carried it on with no backward jump, and a save wrote schema 12 with load restoring the same seed, clock and unit count. |
 | Git remote | `origin` on GitHub; the working branch is pushed there |
 | Licence | GNU General Public License, version 3 ([LICENSE](../LICENSE)) |
 | CI, releases | none |
@@ -130,25 +130,27 @@ the build history, grouped by area. Not prioritised or scheduled.
 
 The 3D engine is decided in [ADR-0023](adr/0023-the-renderer-is-a-hand-written-3d-engine-a-pure-frame-plan-executed-by-a-thin-webgl2-layer.md)
 and the models in [ADR-0024](adr/0024-models-are-gltf-2-0-binaries-from-licence-cleared-sources-or-project-scripts-each-listed-in-a-checked-manifest.md),
-toward the [GA target](#ga-target). Two steps are built: the projection is one
-matrix, shared by the shader, the screen projection and picking; and each frame is
+toward the [GA target](#ga-target). Three steps are built: the projection is one
+matrix, shared by the shader, the screen projection and picking; each frame is
 planned as pure data with draw, triangle and instance counts, then run by a thin
-WebGL 2 layer. The asset pipeline is also built, ahead of step 3: the GLB parser,
-the manifest and its gate, and the budgets ([how to add a model](architecture/assets.md)).
+WebGL 2 layer; and the battlefield is seen through a perspective orbit camera
+([ADR-0025](adr/0025-the-battlefield-is-viewed-through-a-perspective-orbit-camera.md)),
+with selection, placement and the marquee on the ground the player sees. The asset
+pipeline is also built, ahead of model loading: the GLB parser, the manifest and its
+gate, and the budgets ([how to add a model](architecture/assets.md)).
 Nothing reads those models for drawing yet. The rest of the engine work, in order,
 none of it built:
 
-1. A perspective orbit camera replaces the overhead view; selection, placement and the marquee land on the ground the player sees. Its record will supersede [ADR-0016](adr/0016-view-bounded-eased-camera-zoom.md).
-2. Terrain is a sampled height grid, drawn in chunks with culling, with materials blended from a per-map weight texture.
-3. Binary glTF models are loaded into the renderer from the manifest. The parser, manifest, gate and budgets are built; the loading is not. It is the next step in order.
-4. Loaded models with named parts, picked by ray; one tank comes first, and the other kinds keep their procedural geometry.
-5. Textured materials, tone mapping and water.
-6. Cascaded shadows fitted to the camera, replacing the single map. Its record will supersede [ADR-0013](adr/0013-shadows-use-a-depth-texture-shadow-map.md).
-7. Fog as a texture, one texel per fog cell, sampled by the shaders.
-8. Billboard particles, decals, and wreck and rubble variants of destroyed equipment.
-9. Vegetation and city buildings placed as props by chunk, with buildings in intact, damaged and destroyed states.
-10. Skinned infantry.
-11. The roster converted domain by domain. Each procedural kind is deleted when its model replaces it, and [ADR-0005](adr/0005-equipment-meshes-are-procedural-game-scale-geometry-from-public-dimensions.md) is superseded when the first loaded model ships.
+1. Terrain is a sampled height grid, drawn in chunks with culling, with materials blended from a per-map weight texture.
+2. Binary glTF models are loaded into the renderer from the manifest. The parser, manifest, gate and budgets are built; the loading is not. It is the next step in order.
+3. Loaded models with named parts, picked by ray; one tank comes first, and the other kinds keep their procedural geometry.
+4. Textured materials, tone mapping and water.
+5. Cascaded shadows fitted to the camera, replacing the single map. Its record will supersede [ADR-0013](adr/0013-shadows-use-a-depth-texture-shadow-map.md).
+6. Fog as a texture, one texel per fog cell, sampled by the shaders.
+7. Billboard particles, decals, and wreck and rubble variants of destroyed equipment.
+8. Vegetation and city buildings placed as props by chunk, with buildings in intact, damaged and destroyed states.
+9. Skinned infantry.
+10. The roster converted domain by domain. Each procedural kind is deleted when its model replaces it, and [ADR-0005](adr/0005-equipment-meshes-are-procedural-game-scale-geometry-from-public-dimensions.md) is superseded when the first loaded model ships.
 
 Also outstanding:
 
