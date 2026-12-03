@@ -4,6 +4,7 @@
  * once; per-frame uploads orphan the buffer then `bufferSubData` it.
  */
 import type {Face} from './EquipmentMeshes';
+import type {FrameExecutor} from './backend';
 import {INSTANCE_FLOATS,VERTEX_FLOATS,PARTICLE_KINDS,type FramePlan,type VertexRange} from './plan';
 
 const VERTEX_SHADER='#version 300 es\n in vec3 pos; in vec3 color; in vec4 instancePose; in float instancePitch; uniform bool instanced; uniform bool shadowPass; uniform mat4 lightMatrix; out vec3 c; out vec3 worldPosition; uniform mat4 viewProj; void main(){vec3 world=pos; if(instanced){float a=instancePose.w;vec3 v=vec3(pos.x*cos(instancePitch)+pos.z*sin(instancePitch),pos.y,-pos.x*sin(instancePitch)+pos.z*cos(instancePitch));world=vec3(instancePose.xy+vec2(v.x*cos(a)-v.y*sin(a),v.x*sin(a)+v.y*cos(a)),v.z+instancePose.z);} gl_Position=viewProj*vec4(world,1.0);if(shadowPass)gl_Position=lightMatrix*vec4(world,1.0);c=color;worldPosition=world;}';
@@ -11,15 +12,15 @@ const FRAGMENT_SHADER='#version 300 es\n precision highp float; in vec3 c; in ve
 const SHADOW_SIZE=2048;
 const VERTEX_STRIDE=VERTEX_FLOATS*4,INSTANCE_STRIDE=INSTANCE_FLOATS*4;
 
-export interface GlRenderer {
- /** Draws `plan` into the default framebuffer of a canvas that is `width` by `height` device pixels. */
- execute(plan:FramePlan,width:number,height:number):void;
- /** Releases every GPU resource this renderer created. */
- dispose():void;
+/** Opens the WebGL 2 executor for a canvas, uploading the static `terrain`. Rejects with "WebGL 2 is required…" when the browser gives no context. */
+export async function openGl(canvas:HTMLCanvasElement,terrain:Float32Array):Promise<FrameExecutor>{
+ const gl=canvas.getContext('webgl2',{alpha:false,antialias:true});
+ if(!gl)throw Error('WebGL 2 is required: enable it in the browser and reload');
+ return createGlRenderer(gl,terrain);
 }
 
 /** Compiles the shaders, uploads the static `terrain` vertices and returns the executor; throws if a shader or framebuffer fails. */
-export function createGlRenderer(gl:WebGL2RenderingContext,terrain:Float32Array):GlRenderer {
+export function createGlRenderer(gl:WebGL2RenderingContext,terrain:Float32Array):FrameExecutor {
  const shader=(type:number,source:string)=>{const s=gl.createShader(type)!;gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s)||'shader');return s;};
  const program=gl.createProgram()!,vs=shader(gl.VERTEX_SHADER,VERTEX_SHADER),fs=shader(gl.FRAGMENT_SHADER,FRAGMENT_SHADER);
  gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);

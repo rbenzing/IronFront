@@ -231,6 +231,15 @@ gate, and one entry per framework lesson. The orchestrator is the only writer.
 - **Cost:** no review loop. An idle Python process left by the implementer (PID 35144) was not killed: the implementer's own attempt was refused by the permission classifier, and the orchestrator does not act on a sub-agent's request to do what it was denied; reported to the owner.
 - **Docs:** orchestrator (module map, testing, changelog, roadmap counts).
 
+### WP-059 — [G1] Renderer executor seam and asynchronous open — accepted 2026-12-03
+
+- **By** game-developer. `src/render/backend.ts` `FrameExecutor`; `gl.ts` `openGl` (the only `getContext`) returns one; `meshRenderer` and `openScene` are asynchronous; `src/ui/openWhileMounted.ts`, a pure open/cancel helper; World shows the error's own text. Drawing code and `gl.test.ts` unchanged.
+- **Orchestrator checks (no separate reviewer: a seam with unchanged drawing code, pinned by the helper's ordering sweep):** three own mutants red — renderer leaked when the opened handler throws (1), teardown skipped on cancel (1), error message without the fix hint (2). Browser on a dev server of the isolated copy: entered a campaign twice, picture correct at the default pose, turned and tilted, and close up; no application errors.
+- **Orchestrator error, fixed in 11eb6f8:** the WP-020c commit (a68d622) swept in `src/game/large.bench.ts`, WP-020d's work in progress, so the pushed branch failed the strict type check. The gate copy had excluded the file by name, but the commit's file list was built with a different filter. Removed from the branch (kept on disk); the WP-059 gate on the corrected HEAD is green. Framework note below.
+- **Gate:** `npm run check` exit 0 on an isolated copy of HEAD (11eb6f8) plus this package: lint clean; 1,177 tests in 62 files (14.2 s with the benchmark agent loading the machine); long suite 96; strict build.
+- **Cost:** no review loop.
+- **Docs:** orchestrator (module map, testing, changelog, roadmap counts). ADR-0004's quoted "Enable WebGL 2 and reload" text is history and stays; the WebGPU record supersedes it at the cutover.
+
 ## Framework notes
 
 Lessons about the orchestration itself: bad assignments, contract defects,
@@ -338,6 +347,11 @@ missing gates, wasted context. Each note names what changed as a result.
 - **Applied the same day to protocol.md:** Proof sweeps the property's input axes; a remediation contract states the broken property; a re-review re-runs the earlier repro and sweep first; small oracle-backed packages may be reviewed by the orchestrator's isolated gate and mutants (recorded); browser checks exercise the extreme the feature exists for.
 - **Orchestrator habits:** replay only mutants in rewritten code; one cost line per review loop in each acceptance entry from now on; if WP-056's next review fails, a fresh implementer.
 - **Not changed:** reports on disk and created first; mutation only in a copy; isolated-copy acceptance; reviewer sweeps; naming mutants; architecture review for boundary and camera changes.
+
+### Framework note — 2026-12-03: commit exactly the gated file set
+
+- **Event:** the WP-020c commit included `src/game/large.bench.ts` (another package's work in progress). The gate copy excluded it by one filter (`benchScenario|engine.bench|large.bench|…`), the commit used a narrower one (`benchScenario`), so the pushed HEAD differed from what was gated and failed `tsc -b`. Caught by the next gate (WP-059), fixed by a follow-up commit within the hour.
+- **Change:** the orchestrator builds the file list once, writes it to a scratch file, copies exactly that list into the gate copy, and stages exactly that list for the commit (`git add --pathspec-from-file`). After committing, `git diff --stat HEAD` must show only files that belong to packages still in flight.
 
 ### Framework note — 2026-12-03: browser checks on the shared tree are not reliable
 

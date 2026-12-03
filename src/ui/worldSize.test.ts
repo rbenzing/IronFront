@@ -20,10 +20,10 @@ beforeEach(()=>{vi.stubGlobal('devicePixelRatio',1);});
 afterEach(()=>{setTerrain(IRON_VALLEY);vi.unstubAllGlobals();});
 
 describe('the renderer opened for a Large sandbox',()=>{
- it('uploads the Large mesh, covers all of it with fog, and lights it with the Large shadow volume',()=>{
+ it('uploads the Large mesh, covers all of it with fog, and lights it with the Large shadow volume',async()=>{
   const engine=new GameEngine({sandboxSeed:1,size:'large'});setTerrain(engine.terrain);
   expect(engine.terrain.width).toBe(2480);
-  const {rec,canvas}=stub(),r=meshRenderer(canvas,engine.terrain);
+  const {rec,canvas}=stub(),r=await meshRenderer(canvas,engine.terrain);
   r.draw([],0,[],[],[],undefined,[],0,()=>false);
   const terrain=rec.draws[0].attribs.pos.buffer!.data;
   const expected=buildTerrainVertices(engine.terrain);
@@ -35,8 +35,8 @@ describe('the renderer opened for a Large sandbox',()=>{
   expect(light).toEqual(Array.from(shadowMatrix(sun,engine.terrain)));
   expect(light).not.toEqual(Array.from(shadowMatrix(sun,IRON_VALLEY)));
  });
- it('a renderer opened with no layout is the Medium one (Iron Valley)',()=>{
-  const {rec,canvas}=stub(),r=meshRenderer(canvas);r.draw([],0,[],[],[],undefined,[],0,()=>false);
+ it('a renderer opened with no layout is the Medium one (Iron Valley)',async()=>{
+  const {rec,canvas}=stub(),r=await meshRenderer(canvas);r.draw([],0,[],[],[],undefined,[],0,()=>false);
   expect(rec.draws[0].attribs.pos.buffer!.data).toEqual(buildTerrainVertices());
  });
 });

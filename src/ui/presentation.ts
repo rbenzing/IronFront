@@ -51,7 +51,7 @@ export function issueMove(engine:GameEngine,presentation:Presentation,x:number,y
 
 /** What the renderer is given besides the presented lists. */
 export interface WorldFrame {actors:Actor[];projectiles:Projectile[];effects:ImpactEffect[];vision:{x:number;y:number;radius:number}[];ore:OreField[];simulationTime:number;explored:(x:number,y:number)=>boolean}
-export type Renderer=Pick<ReturnType<typeof meshRenderer>,'draw'|'dispose'|'view'>;
+export type Renderer=Pick<Awaited<ReturnType<typeof meshRenderer>>,'draw'|'dispose'|'view'>;
 
 /**
  * The single source the battlefield is drawn and picked from (ADR-0007). `draw` poses the engine's lists at the
@@ -85,5 +85,5 @@ export class PresentedScene {
  dispose():void{this.renderer.dispose();}
 }
 
-/** Create the WebGL 2 scene for a canvas; throws if WebGL 2 is unavailable. */
-export const openScene=(canvas:HTMLCanvasElement,world?:WorldBounds):PresentedScene=>new PresentedScene(meshRenderer(canvas,world));
+/** Opens the battlefield scene for a canvas; rejects with the backend's own Error if it cannot open. */
+export const openScene=async(canvas:HTMLCanvasElement,world?:WorldBounds):Promise<PresentedScene>=>new PresentedScene(await meshRenderer(canvas,world));

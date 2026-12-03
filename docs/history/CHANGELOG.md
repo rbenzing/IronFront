@@ -16,6 +16,12 @@ the [roadmap](../roadmap.md).
 
 ---
 
+## Unreleased — the renderer opens through a backend seam (first WebGPU step)
+
+- **No visible change.** The frame plan is executed through a `FrameExecutor` interface (`src/render/backend.ts`), and opening the renderer is asynchronous, as a WebGPU device will need. The game still draws through WebGL 2; the WebGPU executor comes next (WP-060), and WebGL is removed at the cutover (owner decision: WebGPU only).
+- **Safer start-up:** leaving a game while the renderer is still opening now disposes it exactly once and never draws; the error screen shows the backend's own message.
+- **Validation:** checked in a browser on an isolated copy: the picture is right at three poses after entering a game twice, with a clean console. `npm run check` exits 0 on an isolated copy of the committed source plus this change: lint clean, 1,177 tests in 62 files, the long suite 96 tests in 6 files, strict build.
+
 ## Unreleased — the renderer and camera read the world size
 
 - **No visible change on today's maps.** The camera's bounds and opening pose, the terrain mesh, trees, the fog overlay, the shadow's extent and the drawn ground all follow the map's size and coast. A Large sandbox (2480 × 1800) draws to its edges, the camera opens at its centre and pans to its corners, and a unit at its far side can be selected — checked in a browser. The menu choice of size comes in a later package.

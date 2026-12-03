@@ -1,6 +1,6 @@
 import {ParticleSystem} from './Particles';
 import {defaultCamera} from '../render/Camera';
-import {createGlRenderer} from '../render/gl';
+import {openGl} from '../render/gl';
 import {FramePlan,buildFogHeights,buildTerrainVertices,inVision,planFrame,type MoveLine,type PlanScene} from '../render/plan';
 import type {Actor,OreField} from '../game/engine';
 import {IRON_VALLEY} from '../game/terrain';
@@ -8,13 +8,12 @@ import type {WorldBounds} from '../game/world';
 import type {Projectile,ImpactEffect} from '../game/combat';
 
 /**
- * The shell's face of the battlefield renderer: owns the WebGL 2 context and the particle simulation, and each frame asks
- * `planFrame` what to draw and `createGlRenderer` to draw it. Everything else about a frame is decided in `src/render/`.
+ * The shell's face of the battlefield renderer: owns the frame executor (opened asynchronously, as a GPU device may have to be) and the
+ * particle simulation, and each frame asks `planFrame` what to draw and the executor to draw it. Rejects if the backend cannot open. Everything else about a frame is decided in `src/render/`.
  * The terrain is built here, once per renderer: a new game may have set a different map (`setTerrain`) before opening one.
  */
-export function meshRenderer(canvas:HTMLCanvasElement,world:WorldBounds=IRON_VALLEY){
- const gl=canvas.getContext('webgl2',{alpha:false,antialias:true});if(!gl)throw Error("WebGL 2 is required");
- const terrain=buildTerrainVertices(world),renderer=createGlRenderer(gl,terrain);
+export async function meshRenderer(canvas:HTMLCanvasElement,world:WorldBounds=IRON_VALLEY){
+ const terrain=buildTerrainVertices(world),renderer=await openGl(canvas,terrain);
  const particles=new ParticleSystem(),plan=new FramePlan(),view={width:0,height:0};
  // One scene object, refilled every frame; the vision test closes over it so no closure is made per frame.
  const scene:PlanScene={actors:[],time:0,simulationTime:0,vision:[],shots:[],ore:[],particles:particles.particles,terrain,world,fogHeights:buildFogHeights(world)};
