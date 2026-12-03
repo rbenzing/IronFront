@@ -4,43 +4,44 @@ Rewritten by the orchestrator at the end of every cycle and before stopping.
 Printed into each new session by `.claude/hooks/session-start.mjs`. Keep it
 under 40 lines; detail belongs in [backlog.md](backlog.md) and [log.md](log.md).
 
-**Updated:** 2026-12-01, cycle 4 in progress
-**Branch:** `orchestration/bootstrap`, pushed to `origin` after each accepted package; `main` untouched
+**Updated:** 2026-12-03, cycle 5 in progress
+**Branch:** `orchestration/bootstrap`, pushed to `origin` after each accepted package; `main` untouched. Pull request #2 carries it; the owner merges.
 
 ## Last verified state
 
-- `npm run check` green on an isolated copy at commit e53d100 (WP-046): lint
-  clean, 325 tests in 42 files, long battle 66 (one expected failure: the
-  waypoint orbit on seed 5, fixed by WP-035 in flight), strict build.
-- Accepted and committed: WP-001, 002, 008, 003a, 003b, 004, 005, 027, 032,
-  033, 044, 045, 046, 057 (GPL-3.0-only); designs WP-041, 042, 043.
-  ADR-0023 Accepted; ADR-0024 Proposed.
-- Owner: push after each accepted package. Pull request #2
-  (github.com/rbenzing/IronFront/pull/2) carries this branch into `main`; every
-  push updates it; the owner merges. `gh` is not installed — it was opened
-  through the API with the stored git login, on the owner's say-so, once.
+- `npm run check` green on an isolated copy at commit f06e90d (WP-035): lint
+  clean, 358 tests in 43 files, long battle 66 of 66 (no expected failure),
+  strict build.
+- Accepted since the last handoff: WP-035 with WP-036 (waypoint orbit, full
+  harvester), the first retrospective (protocol rewritten), the WebGPU
+  migration design (brief WP-058; packages WP-059 to WP-063).
+- Owner decisions P4–P7 (backlog): WebGPU only, no permanent WebGL fallback;
+  the camera wanted is an elevated, angled perspective view (WP-047 is it);
+  development-only dependencies (Playwright, WebGPU types) approved. New owner
+  request WP-064: move-order lines fade over 3 s, one line per group.
 
 ## In flight — the tree is NOT quiet; agents share it
 
 | Package | State | Touches |
 |---|---|---|
-| WP-035 (+036) waypoint orbit, harvester cargo | implemented; code review and QA running | `src/game/engine.ts`, `physics.ts`, `arrival.test.ts`, long-battle and determinism tests |
-| WP-048 asset pipeline | R1 done (report: scratchpad `wp048-r1-report.md`); second security review running | `src/render/glb*`, `assetBudgets*`, `assets/`, `tools/assets/`, `public/models/`, one `package.json` script |
-| WP-047 perspective orbit camera | implementing | `src/render/` camera, plan, picking; `src/ui/World.tsx`, `MeshPicking.ts` |
-
-Nothing in flight is accepted. Review reports are not on disk.
+| WP-047 perspective orbit camera | implemented; browser-verified at three poses; isolated gate green (391 tests). **Architecture review: fail** ([reviews/WP-047-architecture.md](reviews/WP-047-architecture.md)) — box-select misses aircraft (marquee tests the ground point). Code review still running ([reviews/WP-047-code.md](reviews/WP-047-code.md)). One combined remediation follows | `src/render/` camera, math, plan, gl; `src/ui/World.tsx`, `MeshPicking.ts`, `worldInput.ts`, `presentation.ts` |
+| WP-048 asset pipeline | second security review failed ([reviews/WP-048-security-2.md](reviews/WP-048-security-2.md)); R2 running with a fresh tooling-engineer; a third review must follow | `src/render/glb*`, `assetBudgets*`, `assets/`, `tools/assets/`, `public/models/`, one `package.json` script |
+| WP-056 city generator (C1) | implementing | new `src/game/city.ts`, `city.test.ts` only |
 
 ## Next action
 
-1. Accept each from an isolated copy (`git archive HEAD` + its files + a
-   `node_modules` junction; `log.md` framework notes). WP-047 changes the
-   picture: verify in the real page (select, marquee, placement, move order at
-   three poses), needs the architecture gate and the camera ADR.
-2. Then WP-049 (loaded models; needs 047 and 048), WP-023 (chunked terrain),
-   WP-056 (city generator), WP-034, WP-028, WP-013. Run alone: WP-012, WP-017.
-3. Retrospective overdue: `knowledge-synthesizer` on `log.md`.
+1. WP-047: remediation (fresh game-developer; findings and mutants by name;
+   the marquee fix needs `selectInArea` in `engine.ts` to pass the actor),
+   re-review, then docs — ADR-0025 (camera; supersedes 0016, extends 0015),
+   the in-game help text for the new controls — commit, push.
+2. WP-048: isolated gate on R2, third independent security review.
+3. After WP-047: WP-064 (move lines) and WP-059 (executor seam), in sequence
+   (both RENDER). Then WP-012 (browser smoke test; adds Playwright; run alone),
+   WP-060 to WP-062 (WebGPU, consecutive), WP-049 (loaded models).
+4. Also ready: WP-034 (re-pathing cliff), WP-028, WP-013. Run alone: WP-017.
 
 ## Open questions for the owner
 
-D1–D8 in "Needs a human decision" in [backlog.md](backlog.md). None blocks
-current work.
+D1–D8 in [backlog.md](backlog.md); none blocks current work. One detail from
+P6: should the opening camera angle be a classic isometric look (turned 45°,
+lower tilt) instead of north-up at 55°?
