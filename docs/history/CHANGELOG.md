@@ -18,6 +18,28 @@ the [roadmap](../roadmap.md).
 
 ## Unreleased — units arrive instead of circling
 
+- **Models have one checked path in.** A model is a glTF 2.0 binary in
+  `public/models/`, with one entry in `assets/manifest.json`. A project-built
+  model comes from a Blender script in `assets/source/`, and `npm run assets`
+  rebuilds it. The gate in `npm run check` refuses an unapproved licence, a hash
+  mismatch, a missing field, a model over its class budget, and a model file
+  outside `public/models/`. How to add one: [adding a model](architecture/assets.md).
+- **A model parser.** `src/render/glb.ts` reads a restricted glTF 2.0 binary
+  profile and refuses anything outside it. Nothing draws a model in the game yet;
+  loading into the renderer is the next step.
+- **First model:** `tank-generic`, a generic main battle tank built by a project
+  script. It has 17 nodes, 860 triangles and is 45,416 bytes. Its licence is the
+  project's. The credits are in `public/models/CREDITS.txt`.
+- **Decision:** [ADR-0024](adr/0024-models-are-gltf-2-0-binaries-from-licence-cleared-sources-or-project-scripts-each-listed-in-a-checked-manifest.md)
+  (Proposed) sets the licence and provenance policy.
+- **Review:** three security reviews of the pipeline. The second found that small
+  hostile files could retain 781 MB and make the bounds computation take 14.6 s;
+  both are now refused in under 7 ms. The third found no crash in about 40
+  hostile files and 45,000 fuzz cases. The final remediation pins every bound and
+  limit with a test.
+- **Validation:** `npm run check` exits 0 on an isolated copy of the committed
+  source with this change, 2026-12-03. Fast suite: 888 tests in 48 files, all
+  passing. Long battle: 66 tests, all passing. Strict build passes.
 - **Arrival:** a vehicle or aircraft ordered to a point it cannot turn onto
   used to orbit that point for ever. Units now arrive. This covers ships and
   aircraft as well as ground units.

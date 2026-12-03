@@ -155,6 +155,17 @@ gate, and one entry per framework lesson. The orchestrator is the only writer.
 - **Honest limit:** no test fails when an aircraft's turn rate or acceleration alone is changed.
 - **Docs:** documentation-engineer (roadmap status and known issues, changelog, mobility page "Cornering", economy page, testing page). The earlier changelog entry that says units can still circle is history and stays as written.
 
+### WP-048 — Asset pipeline: GLB parser, checked manifest, Blender build — accepted 2026-12-03
+
+- **By** tooling-engineer; three remediations (R1, R2, R3 — the third narrowed to an exact list and given to a fresh implementer, per the failure rule). `src/render/glb.ts` (pure parser for a restricted GLB profile, `GLB_LIMITS`), `src/render/assetBudgets.ts`, `tools/assets/` (gate `check.mjs`, `imageInfo.mjs`, Blender `build.mjs` and `blenderArgs.mjs`, one packer `glbPack.ts`), `assets/manifest.json`, `assets/source/tank-generic/build.py`, `public/models/tank-generic.glb` and `CREDITS.txt`, one `assets` script in `package.json`.
+- **Security review 1: fail** (23 s freeze, TypeError and RangeError from hostile files, 32 surviving mutants, gate gaps). **Review 2: fail** (781 MB retained by generated index arrays; `modelBounds` 14.6 s; mutants P1–P15, G1–G6; a GPL-labelled asset passed as project-built). **Review 3: pass-with-notes** under its own rule (about 40 hostile files and 45,000 fuzz cases: nothing but `GlbError`; both review-2 resource files refused in under 7 ms) — but 22 surviving mutants and untested bounds are majors under the protocol, so R3 followed.
+- **R3** pinned every bounds guard at its boundary and every `GLB_LIMITS` number; tightened project-built (author `IronFront project`, exactly the generated Blender entry, non-empty build.py); escaped all Cc/Cf characters in echoes; survived deep nesting; recognised model files by content ("glTF" magic) and more extensions; refused non-affine matrices, texCoord ≠ 0, image-view stride, a BOM; capped triangles across instances at 100,000 (4× the largest class budget).
+- **Orchestrator checks:** replayed the reviewer's own 22 surviving mutants against the isolated copy with a control mutant: 21 red, control survives, `imageInfo.mjs:34` equivalent (differs only for files over 2 GiB). Three own mutants of R3's new checks (BOM silently dropped, triangle cap off by one, author check removed) all red. The reviewer harness's "no tests" label was its summary regex, not a failed run — checked by applying two mutants by hand.
+- **Gate:** `npm run check` exit 0 on an isolated copy of the committed source (HEAD 5f76179) plus this package: lint clean; 888 tests in 48 files (9.0 s); long battle 66 of 66; strict build. `npm run assets` (Blender 5.3.0) rebuilds the tank byte-identical (sha256 fec8ebff…4c29).
+- **Notes carried forward to WP-049 (the loader):** texCoord is always 0; `modelTriangles` ≤ 100,000 may be relied on; many accessors over one view can multiply memory up to the 32 MB decode budget; textures outside public/models are not licence-checked; no browser decode of hostile textures has been run.
+- **ADR-0024** stays Proposed until the first loaded model ships (WP-049).
+- **Docs:** documentation-engineer.
+
 ## Framework notes
 
 Lessons about the orchestration itself: bad assignments, contract defects,

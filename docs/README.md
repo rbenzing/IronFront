@@ -23,6 +23,9 @@ Find your question; the link is the one place that answers it.
   what it owns, what it depends on.
 - [architecture/testing.md](architecture/testing.md) — what the test suite
   covers, what it does not, how to write a test.
+- [architecture/assets.md](architecture/assets.md) — how to add a 3D model:
+  where its files go, the manifest, the build command, the licence rules, the
+  gate.
 
 ### Decision records — why it is built that way
 

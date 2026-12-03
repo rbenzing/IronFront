@@ -12,7 +12,8 @@
     "bench": "vitest bench --run",
     "lint": "eslint . --max-warnings 0",
     "test:long": "vitest run src/game/longBattle.test.ts",
-    "check": "npm run lint && npm test && npm run test:long && npm run build"
+    "check": "npm run lint && npm test && npm run test:long && npm run build",
+    "assets": "node tools/assets/build.mjs"
   },
   "dependencies": {
     "react": "^19.1.0",

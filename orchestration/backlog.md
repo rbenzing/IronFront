@@ -143,7 +143,7 @@ it importing `src/ui/` or React. After WP-046, packages on disjoint
 | WP-061 | [G4] WebGPU device loss, resize and error surfacing | game-developer | RENDER | WP-060 | blocked |
 | WP-062 | [G5] Cutover: WebGPU default, WebGL deleted, "WebGPU required" screen, decision record accepted | game-developer, documentation-engineer | RENDER, DOCS | WP-061 | blocked |
 | WP-063 | [G6] Native reversed-Z depth; near plane re-derived (closer camera, flatter pitch) | game-developer | RENDER | WP-062 | blocked |
-| WP-048 | [E5] Asset pipeline: hand-written GLB parser, asset manifest with licence and budget checks in the gate, `npm run assets` building a first Blender-scripted model | tooling-engineer | PKG, new `src/render/glb*`, `assets/`, `tools/` | WP-042 | in-progress — third security review pass-with-notes ([reviews/WP-048-security-3.md](reviews/WP-048-security-3.md)), but 22 surviving mutants and untested bounds count as majors under the protocol; R3 narrowed to an exact list, verified by rerunning the reviewer's own mutation harness |
+| WP-048 | [E5] Asset pipeline: hand-written GLB parser, asset manifest with licence and budget checks in the gate, `npm run assets` building a first Blender-scripted model | tooling-engineer | PKG, new `src/render/glb*`, `assets/`, `tools/` | WP-042 | accepted |
 | WP-049 | [E6] Loaded models drawn and picked: node hierarchy, matrix instances, ray picking; one tank, procedural fallback elsewhere | game-developer | RENDER, `MeshPicking.ts` | WP-047, WP-048 | blocked |
 | WP-050 | [E7] Textured materials, tone mapping, water | game-developer | RENDER | WP-023, WP-049 | blocked |
 | WP-051 | [E8] Cascaded shadows | game-developer | `Shadow.ts`, RENDER | WP-047 | blocked |

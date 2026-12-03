@@ -4,7 +4,7 @@
 
 All automated tests are [Vitest](https://vitest.dev/) unit and integration
 tests in Node. The fast suite runs with `npm test`; the long-battle harness runs
-with `npm run test:long`. They sit beside the code they cover as `*.test.ts`.
+with `npm run test:long`. They sit beside the code they cover as `*.test.ts` (the asset tools use `*.test.mjs`).
 There is no browser, GPU or end-to-end test harness. See
 [ADR-0011](../adr/0011-vitest-unit-tests-cover-the-simulation-and-pure-render-maths.md).
 
@@ -63,6 +63,11 @@ The suite tests two kinds of thing:
 | Presentation | `src/ui/presentation.test.ts` | pose captured before every step, only the last step blended; banked time carried between frames; no steps and no change to alpha while halted, so pause, menus and speed changes resume without a backward jump; each game starts with its own empty presentation; the campaign and sandbox seeds drawn in the UI; the scene draws posed copies, never engine actors; picking uses the posed positions; `World.tsx` reaches the renderer and picking only through the scene |
 | Interpolation | `src/ui/interpolation.test.ts` | shortest-arc angles; actor and shot poses blended at alpha; snapping for a unit with no previous pose, a jump beyond the snap distance and a unit leaving a transport; fastest real moves still blended; engine objects never written or made prototypes; views mirror their engine item; the buffer stays bounded over 10,000 spawn and remove cycles |
 | Enemy economy | `src/game/enemyEconomy.test.ts` | both sides start with the same credits; an unfunded enemy reaches a refinery–harvester income loop and fields a combat unit; the planner builds a combat unit instead of idling when it has no income and cannot afford what it wants, and waits when it is earning |
+| Model parser | `src/render/glb.test.ts` | the restricted GLB profile: accepted features, every refusal the profile lists, limits on their boundaries, bounded work and memory on hostile input, transforms, material defaults, escaped error text |
+| Model budgets | `src/render/assetBudgets.test.ts` | the per-class budget table and `budgetProblems` at and over each limit |
+| Asset gate | `tools/assets/manifest.test.mjs` | `checkAssets` over the committed manifest and files, and over in-memory broken manifests: required fields, approved licences, project-built rule, hashes, budgets, model files outside `public/models/`, file names, terminal-safe output |
+| Image sizes | `tools/assets/imageInfo.test.mjs` | PNG and WebP dimensions read from chunk headers; refusals for truncated, overrunning and malformed chunks and frames |
+| Parser fuzz | `tools/assets/parser.fuzz.test.mjs` | a seeded fuzz of the shipped model: byte flips, truncation, header words, JSON edits; the parser returns a model or throws `GlbError`, and the helpers work on what it returns |
 | Long battle | `src/game/longBattle.test.ts` | a scripted blue player against the built-in enemy planner, run for 12,000 steps on two seeds and 5,000 steps with the enemy topped up: invariants every 25 steps and dead-actor checks every step; save, restore and save again gives the same state; the same seed gives the same hash at step 2,500; liveness of mining, production, combat and the enemy planner; the stuck invariant (no ground unit with a move order goes 60 s without getting closer to its target), which has no expected failure |
 
 The `engine.bench.ts` file is a benchmark, not a test: `npm run bench` times
@@ -73,6 +78,16 @@ same kind, run by the same command: it times `planFrame` for a scene of 200 acto
 
 The current count and the date it was taken live in the [roadmap](../roadmap.md),
 so this page does not go stale.
+
+## Assets and models
+
+The asset tests live in `tools/assets/` as `*.test.mjs`, and run in the same
+fast suite as everything else. `manifest.test.mjs` runs the asset gate over the
+committed `assets/manifest.json` and `public/models/`, so `npm test`, and so
+`npm run check`, fails when a shipped file breaks the manifest. The gate needs
+no Blender. Nothing in the suite runs Blender; the tests check the recorded build
+command against the one `npm run assets` runs. Tests that need a GLB build it with the one packer,
+`tools/assets/glbPack.ts`. The pipeline is described in [adding a model](assets.md).
 
 ## What is not tested
 

@@ -36,7 +36,7 @@ The owner settled three questions about this target on 2026-12-01:
 | A computer opponent worth fighting | A fixed build order that sends vehicles at the HQ | A strategic economy, a tactical planner, difficulty levels |
 | Cities and roads | Roads, walls and conduits as line infrastructure; no civilian structures | A road network the simulation routes on; seeded generation of cities into the landscape; destructible city buildings |
 | A modern 2020+ roster | 48 types, many modelled on named platforms; carrier and submarine roles incomplete | Roster audit by era; the missing roles |
-| Visual quality of a current 3D title | Procedural geometry ([ADR-0005](adr/0005-equipment-meshes-are-procedural-game-scale-geometry-from-public-dimensions.md)) in a hand-written WebGL 2 renderer ([ADR-0004](adr/0004-the-battlefield-renders-only-in-native-webgl2.md)) | The largest gap: a 3D engine (camera, terrain, model loading, materials, lighting) and a pipeline of licence-cleared models. Both are being designed; neither is built |
+| Visual quality of a current 3D title | Procedural geometry ([ADR-0005](adr/0005-equipment-meshes-are-procedural-game-scale-geometry-from-public-dimensions.md)) in a hand-written WebGL 2 renderer ([ADR-0004](adr/0004-the-battlefield-renders-only-in-native-webgl2.md)). The asset pipeline (GLB parser, manifest, gate, budgets) is built; no model is drawn in the game yet | The largest gap: the rest of the 3D engine (camera, terrain, model loading into the renderer, materials, lighting) and the licence-cleared models that will fill it |
 | Release-grade stability | A prototype: the live loop runs a fixed-step, seeded simulation that is reproducible on one build and one JavaScript engine; a long-battle harness, an engine benchmark and performance budgets exist; the 200-unit step budget is not met; browser checks are ad hoc; no CI | The engineering items below |
 
 Multiplayer is not part of this target; the opponent is the computer.
@@ -49,7 +49,7 @@ The milestone order and the questions that still need the owner's decision are k
 | Check | Result |
 |---|---|
 | `npm run check` (2026-12-03) | exits 0. Runs `npm run lint`, `npm test`, `npm run test:long`, the strict type check and the production bundle |
-| `npm test` (Vitest 3, fast suite) | **358 tests in 43 files, all passing**, about 10 s. Excludes the long battle |
+| `npm test` (Vitest 3, fast suite) | **888 tests in 48 files, all passing**, about 9 s. Excludes the long battle. Includes the asset gate, which `npm run check` runs through `tools/assets/manifest.test.mjs` |
 | `npm run test:long` (long-battle harness, `src/game/longBattle.test.ts`) | **66 tests in 1 file, all passing**, about 75–100 s |
 | `npm run bench` (engine step benchmark, not part of the gate) | runs, about 70 s. Measurements are in the [performance log](../orchestration/performance.md) |
 | Strict type check (`tsc -b`) | passes |
@@ -133,11 +133,14 @@ and the models in [ADR-0024](adr/0024-models-are-gltf-2-0-binaries-from-licence-
 toward the [GA target](#ga-target). Two steps are built: the projection is one
 matrix, shared by the shader, the screen projection and picking; and each frame is
 planned as pure data with draw, triangle and instance counts, then run by a thin
-WebGL 2 layer. The rest of the engine work, in order, none of it built:
+WebGL 2 layer. The asset pipeline is also built, ahead of step 3: the GLB parser,
+the manifest and its gate, and the budgets ([how to add a model](architecture/assets.md)).
+Nothing reads those models for drawing yet. The rest of the engine work, in order,
+none of it built:
 
 1. A perspective orbit camera replaces the overhead view; selection, placement and the marquee land on the ground the player sees. Its record will supersede [ADR-0016](adr/0016-view-bounded-eased-camera-zoom.md).
 2. Terrain is a sampled height grid, drawn in chunks with culling, with materials blended from a per-map weight texture.
-3. Binary glTF models load through one parser in Node and the browser, from a manifest of sources and licences.
+3. Binary glTF models are loaded into the renderer from the manifest. The parser, manifest, gate and budgets are built; the loading is not. It is the next step in order.
 4. Loaded models with named parts, picked by ray; one tank comes first, and the other kinds keep their procedural geometry.
 5. Textured materials, tone mapping and water.
 6. Cascaded shadows fitted to the camera, replacing the single map. Its record will supersede [ADR-0013](adr/0013-shadows-use-a-depth-texture-shadow-map.md).

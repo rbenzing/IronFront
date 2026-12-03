@@ -1,0 +1,31 @@
+{
+  "assets": [
+    {
+      "id": "tank-generic",
+      "path": "public/models/tank-generic.glb",
+      "class": "vehicle",
+      "sha256": "fec8ebff707785ba7521b6696bb215a008a2db0814770753af4beb7ffaab4c29",
+      "originalSha256": null,
+      "sourceUrl": null,
+      "author": "IronFront project",
+      "license": "GPL-3.0-only",
+      "licenseUrl": null,
+      "attribution": "Generic main battle tank, modelled by the IronFront project's own Blender script.",
+      "retrieved": "2026-12-01",
+      "modifications": [
+        {
+          "tool": "Blender",
+          "version": "5.3.0",
+          "command": "blender -b --factory-startup --python-exit-code 1 -P assets/source/tank-generic/build.py -- public/models/tank-generic.glb"
+        }
+      ],
+      "derivedFrom": [],
+      "aiGenerated": false,
+      "generatorLicense": null,
+      "referenceImages": [],
+      "units": "metres",
+      "upAxis": "+Y",
+      "forwardAxis": "+Z"
+    }
+  ]
+}

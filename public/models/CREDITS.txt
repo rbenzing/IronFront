@@ -1,0 +1,5 @@
+IRONFRONT - 3D model credits
+(generated from assets/manifest.json by npm run assets; do not edit)
+
+tank-generic: Generic main battle tank, modelled by the IronFront project's own Blender script.
+  author IronFront project; licence GPL-3.0-only

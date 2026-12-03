@@ -67,6 +67,8 @@ The engine of [ADR-0023](../adr/0023-the-renderer-is-a-hand-written-3d-engine-a-
 | `Shadow.ts` | Orthographic light-space matrix enclosing the map | none |
 | `Environment.ts` | Deterministic decorative vegetation; re-exports `weatherAt` | `game/terrain.ts`, `game/weather.ts` |
 | `Suspension.ts` | Visual running-gear travel from terrain height plus speed vibration | `Camera.ts` |
+| `glb.ts` | Pure reader for the restricted glTF 2.0 binary profile (`parseGlb`, `GlbError`, `GLB_LIMITS`) and helpers over a parsed model. Parses only; nothing draws a model yet. Profile in the file header | none |
+| `assetBudgets.ts` | Per-class asset budgets (`ASSET_BUDGETS`, `budgetProblems`); read by the asset gate | none |
 | `glRecorder.ts` | Test double, not production: a WebGL 2 context stand-in that snapshots the state behind every draw call | none |
 | `legacyFrame.ts` | Test oracle, not production: the previous renderer's per-frame output, restated; `planFrame` must reproduce it | `game/` and the modules above |
 | `testScenes.ts` | Test helper, not production: seeded scenes for the plan, GL and shell tests | `plan.ts`, `game/engine.ts` |
@@ -80,12 +82,13 @@ Tests sit beside the code as `*.test.ts`. See the
 
 | File | Purpose |
 | ---- | ------- |
-| `package.json` | Scripts `dev`, `build` (`tsc -b && vite build`), `preview`, `test` (`vitest run`, excluding `longBattle.test.ts`), `test:long` (`vitest run src/game/longBattle.test.ts`), `bench` (`vitest bench --run`), `lint` (`eslint . --max-warnings 0`), `check` (lint, test, test:long, build); React 19, Vite 6, Vitest 3, ESLint 9, TypeScript 5.8 |
+| `package.json` | Scripts `dev`, `build` (`tsc -b && vite build`), `preview`, `test` (`vitest run`, excluding `longBattle.test.ts`), `test:long` (`vitest run src/game/longBattle.test.ts`), `bench` (`vitest bench --run`), `lint` (`eslint . --max-warnings 0`), `check` (lint, test, test:long, build), `assets` (`node tools/assets/build.mjs`, rebuilds models with Blender; not in `check`); React 19, Vite 6, Vitest 3, ESLint 9, TypeScript 5.8 |
 | `eslint.config.js` | ESLint 9 flat config: JS and TypeScript recommended rules, two react-hooks rules, and the ADR-0001 import boundary for `src/game/` (one exempt test file) |
 | `vite.config.ts` | Vite with the React plugin; no other configuration |
 | `tsconfig.json` | Strict TypeScript, ES2022, bundler resolution, `noEmit` |
 | `index.html` | Page shell with `#root` |
 | `src/style.css` | All styling for the shell |
+| `tools/assets/` | The asset pipeline: `check.mjs` (the gate, run by `npm test` through `manifest.test.mjs`), `build.mjs` and `blenderArgs.mjs` (`npm run assets`, Blender headless), `imageInfo.mjs` (PNG and WebP sizes), `credits.mjs`, `hash.mjs`, `glbPack.ts` (the one GLB packer for tests), `fixtures.mjs`. See [adding a model](assets.md) |
 
-There is no CI and no git remote in this working copy. Lint status is in the
+There is no CI; the remote is on GitHub (`origin`). Lint status is in the
 [roadmap](../roadmap.md).
