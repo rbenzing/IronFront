@@ -106,7 +106,7 @@ Decomposed when M1 is accepted; listed so the order is visible.
 |---|---|---|---|
 | WP-015 | Strategic and tactical enemy planner beyond the fixed build order (research first) | M3 | WP-013 |
 | WP-030 | Roads as a network the simulation routes and supplies on | M4 | WP-022 |
-| WP-056 | [C1] City generator: pure `src/game/city.ts` under the interface in [briefs/WP-043.md](briefs/WP-043.md) — deterministic, samplers injected, streets wide enough for the widest ground unit, no module state. New files only, no lock; `in-progress` — R1 (CityPlan carries width and height; O(1) `buildingAt`) done; code review running | M4 | WP-043 |
+| WP-056 | [C1] City generator: pure `src/game/city.ts` under the interface in [briefs/WP-043.md](briefs/WP-043.md) — deterministic, samplers injected, streets wide enough for the widest ground unit, no module state. New files only, no lock; `in-progress` — R1 (CityPlan width and height; O(1) `buildingAt`) done; code review **fail** ([reviews/WP-056-code.md](reviews/WP-056-code.md): degenerate buildings at pitch < 3 × cell, cities left unjoined, slope limit untested; 21 mutants survived); R2 running | M4 | WP-043 |
 | WP-031 | Generated cities in play: damage and rubble state (C2), engine integration (C3), save schema 13 with seed, world size and generator version (C4), streets in the road network (C5), renderer data and attack orders (C6) | M4 | WP-056, WP-013, WP-021, WP-022, WP-030 |
 | WP-040 | Roster audit against a 2020+ era; carrier air operations and submarine stealth | M5 | owner decision D2 |
 
