@@ -158,6 +158,9 @@ Gameplay packages paste the long battle's per-configuration summaries
   `/@fs/C:/GIT/IronFront/src/...`; `import('/src/game/terrain.ts')` is a second
   instance, and a `setTerrain` on it changes nothing the renderer reads. Read
   the import path out of a served module and import that.
+- Run browser checks on a dev server of an **isolated copy**, not the shared
+  tree: another agent's edit hot-reloads modules mid-check and resets
+  presentation state (a WP-064 re-select "defect" was exactly that).
 - Restart the dev server after files move.
 - Check the extreme the feature exists for (closest pose, largest size,
   farthest distance, a re-selection, a second order), not only the default.

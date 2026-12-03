@@ -310,6 +310,11 @@ missing gates, wasted context. Each note names what changed as a result.
 - **Orchestrator habits:** replay only mutants in rewritten code; one cost line per review loop in each acceptance entry from now on; if WP-056's next review fails, a fresh implementer.
 - **Not changed:** reports on disk and created first; mutation only in a copy; isolated-copy acceptance; reviewer sweeps; naming mutants; architecture review for boundary and camera changes.
 
+### Framework note — 2026-12-03: browser checks on the shared tree are not reliable
+
+- **Event:** the orchestrator's WP-064 browser check found that re-selecting a moving unit showed no line; the reviewer traced it to a Vite hot update — another agent's edit to `terrain.ts` re-ran presentation.ts with a new module-level map, so the page's line records were lost. In a clean page the feature works.
+- **Change:** protocol.md, Browser verification — run browser checks on a dev server of an isolated copy. Retrospective 2's claim that the browser check had found a real defect is withdrawn: it found a harness artefact; the real WP-064 defect (no end-to-end test of the visible line) came from the reviewer's mutants.
+
 ### Framework note — 2026-12-03: three reviewers stopped by the model usage limit
 
 - **Event:** the WP-047 code review, the third WP-048 security review and the WP-056 code review were all ended by the same usage limit. Only the WP-047 reviewer had written anything to `orchestration/reviews/` (its partial report: baseline, flake not reproduced, 11 surviving mutants, five probes). The other two were still in their set-up and left nothing.
