@@ -16,6 +16,11 @@ the [roadmap](../roadmap.md).
 
 ---
 
+## Unreleased — no more freezes when units jam
+
+- **Faster re-planning, identical play.** When a unit is blocked and re-plans its route, the search now tests only the units near each step of the route instead of every unit on the map. Every route is exactly the same as before. A 100-unit battle on a Large map went from about 120 ms for the slowest steps (and freezes near a second) to about 7 ms; 200 units no longer freeze for seconds, and the 200-unit Medium battle runs about twice as fast.
+- **Validation:** an oracle test compares the new blocked test and the routes with the original over mixed jams of up to 200 units on Medium and Large; the determinism and save-hash tests are unchanged. `npm run check` exits 0 on an isolated copy: lint clean, 1,223 tests in 66 files, the long suite 96 tests in 6 files, strict build.
+
 ## Unreleased — map size for sandbox games (owner request)
 
 - **Menu built, Large not yet switched on.** The title menu can offer a choice of sandbox map size, New Terrain keeps the size, and the top bar and sandbox card name it. Only Medium is offered for now, so the menu looks as before: Large fails its step-time gate (see the Large-map benchmark below) and is switched on by one constant when the path re-planning fix (WP-034) passes it. Campaigns are unchanged.

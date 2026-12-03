@@ -13,9 +13,17 @@ export function footprint(kind:Kind):Footprint {
  const length=Math.max(16,Math.min(95,p.lengthM*scale));
  return {length,width:length*(p.flightDeckWidthM??p.widthM)/p.lengthM,height:air.has(kind)?24:sea.has(kind)?5:3};
 }
+/** The footprint's half-extent along direction `t` for a body heading `h`. */
+const reach=(q:Footprint,t:number,h:number)=>Math.abs(Math.cos(t-h))*q.length/2+Math.abs(Math.sin(t-h))*q.width/2;
+/** Separating-axis test on one of the four box axes: true while the boxes' projections still overlap. */
+const axisOverlaps=(t:number,dx:number,dy:number,aAngle:number,f:Footprint,bAngle:number,g:Footprint)=>Math.abs(dx*Math.cos(t)+dy*Math.sin(t))<reach(f,t,aAngle)+reach(g,t,bAngle);
+/** Overlap of a body at (ax,ay) heading aAngle with footprint f against b with footprint g, without allocating. Same arithmetic as overlaps. */
+export function overlapsAt(ax:number,ay:number,aAngle:number,f:Footprint,b:Point & {angle:number},g:Footprint):boolean {
+ const dx=b.x-ax,dy=b.y-ay;
+ return axisOverlaps(aAngle,dx,dy,aAngle,f,b.angle,g)&&axisOverlaps(aAngle+Math.PI/2,dx,dy,aAngle,f,b.angle,g)&&axisOverlaps(b.angle,dx,dy,aAngle,f,b.angle,g)&&axisOverlaps(b.angle+Math.PI/2,dx,dy,aAngle,f,b.angle,g);
+}
 export function overlaps(a:Point & {angle:number;kind:Kind},b:Point & {angle:number;kind:Kind}):boolean {
- const f=footprint(a.kind),g=footprint(b.kind),axes=[a.angle,a.angle+Math.PI/2,b.angle,b.angle+Math.PI/2];
- return axes.every(t=>{const radius=(q:Footprint,h:number)=>Math.abs(Math.cos(t-h))*q.length/2+Math.abs(Math.sin(t-h))*q.width/2;return Math.abs((b.x-a.x)*Math.cos(t)+(b.y-a.y)*Math.sin(t))<radius(f,a.angle)+radius(g,b.angle);});
+ return overlapsAt(a.x,a.y,a.angle,footprint(a.kind),b,footprint(b.kind));
 }
 export function lineOfSight(a:Point,b:Point,eye=3,target=2,heightAt=elevationAt):boolean {
  const n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.y-a.y)/8)),start=heightAt(a.x,a.y)+eye,end=heightAt(b.x,b.y)+target;

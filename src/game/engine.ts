@@ -3,6 +3,7 @@ import {isLogistics,serviceNeed,serviceVehicle,supplyCapacity,repairCapacity} fr
 import {assignFormation, formationSpeedCaps} from './formation';
 import {weatherAt,wetMobility,weatherVisibility} from './weather';
 import {footprint,overlaps,lineOfSight,rideFactor} from './geometry';
+import {blockerIndex} from './blockers';
 import {integrateMotion,mobilityFor} from './physics';
 import {terrainAt,terrainSlope,terrainSpeedFactor,type TerrainType,IRON_VALLEY,randomTerrain,terrainLabel,type TerrainLayout} from './terrain';
 import {createProjectile,advanceProjectile,resolveArmor,impactZone,subsystemDamage,ammunitionCapacity,ammunitionLoadout,weaponProfile,type Projectile,type ImpactEffect} from './combat';
@@ -204,20 +205,30 @@ export class GameEngine {
   const nx=a.x+ax/length*creep,ny=a.y+ay/length*creep;
   if(this.movementClear(a,nx,ny,a.angle)){a.x=nx;a.y=ny;}
  }
- private cellBlocked(x:number,y:number,kind:Kind,ignoreId:number){
+ private cellBlocked(x:number,y:number,kind:Kind,ignoreId:number,structures:readonly Actor[]=this.actors){
   const domain=catalog[kind].domain;
   if(x<EDGE||x>this.terrain.width-EDGE||y<EDGE||y>this.terrain.height-EDGE)return true;
   if(domain==='naval') { if(y<this.terrain.coast.water+10)return true; }
   else if(domain!=='aircraft'&&kind!=='amphibious'&&y>this.terrain.coast.shore-1)return true;
   if(domain==='aircraft')return false;
-  return this.actors.some(o=>o.id!==ignoreId&&this.structureBlocks(o,x,y));
+  return structures.some(o=>o.id!==ignoreId&&this.structureBlocks(o,x,y));
  }
  /** A structure or wall keeps ground units out of a circle around its centre. */
- private structureBlocks(o:Actor,x:number,y:number){return !o.embarkedIn&&(catalog[o.kind].domain==='structure'||o.kind==='wall')&&Math.hypot(o.x-x,o.y-y)<(o.kind==='command'?48:o.kind==='wall'?22:34);}
+ private isObstacle(o:Actor){return !o.embarkedIn&&(catalog[o.kind].domain==='structure'||o.kind==='wall');}
+ private structureBlocks(o:Actor,x:number,y:number){return this.isObstacle(o)&&Math.hypot(o.x-x,o.y-y)<(o.kind==='command'?48:o.kind==='wall'?22:34);}
+ /**
+  * The blocked-cell test of one route search: terrain and structures, and when `dynamic` also the mobile ground/naval units the route must go
+  * around. The actor lists do not change during a search, so they are filtered once here, not per node.
+  */
+ private pathBlocker(a:Actor,dynamic:boolean):(x:number,y:number)=>boolean{
+  const structures=this.actors.filter(o=>o.id!==a.id&&this.isObstacle(o));
+  const overlapping=dynamic?blockerIndex(a,this.actors.filter(b=>b.id!==a.id&&!b.embarkedIn&&b.hp>0&&catalog[b.kind].speed>0&&catalog[b.kind].domain!=='aircraft')):null;
+  return (x,y)=>this.cellBlocked(x,y,a.kind,a.id,structures)||(overlapping!==null&&overlapping(x,y));
+ }
  private findPath(a:Actor,tx:number,ty:number,dynamic=false){
-  const blocked=(x:number,y:number)=>this.cellBlocked(x,y,a.kind,a.id)||(dynamic&&this.actors.some(b=>b.id!==a.id&&!b.embarkedIn&&b.hp>0&&catalog[b.kind].speed>0&&catalog[b.kind].domain!=='aircraft'&&overlaps({...a,x,y},b)));
   const step=PATH_STEP,{cols,rows}=this.path,sx=Math.max(0,Math.min(cols-1,Math.round(a.x/step))),sy=Math.max(0,Math.min(rows-1,Math.round(a.y/step)));let gx=Math.max(0,Math.min(cols-1,Math.round(tx/step))),gy=Math.max(0,Math.min(rows-1,Math.round(ty/step)));
   if(catalog[a.kind].domain==='aircraft')return [{x:tx,y:ty}];
+  const blocked=this.pathBlocker(a,dynamic);
   if(blocked(gx*step,gy*step)){let found=false;for(let r=1;r<=5&&!found;r++)for(let dy=-r;dy<=r&&!found;dy++)for(let dx=-r;dx<=r&&!found;dx++){if(Math.abs(dx)!==r&&Math.abs(dy)!==r)continue;const nx=gx+dx,ny=gy+dy;if(nx>=0&&ny>=0&&nx<cols&&ny<rows&&!blocked(nx*step,ny*step)){gx=nx;gy=ny;found=true;}}}
   const key=(x:number,y:number)=>`${x},${y}`,heuristic=(x:number,y:number)=>{const dx=Math.abs(gx-x),dy=Math.abs(gy-y),lo=Math.min(dx,dy),hi=Math.max(dx,dy);return (hi+(Math.SQRT2-1)*lo)*.5;},open=new PriorityQueue<{x:number;y:number;g:number;f:number}>(),came=new Map<string,string>(),cost=new Map<string,number>([[key(sx,sy),0]]),closed=new Set<string>();
   open.push({x:sx,y:sy,g:0,f:heuristic(sx,sy)},heuristic(sx,sy));

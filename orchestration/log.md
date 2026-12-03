@@ -258,6 +258,16 @@ gate, and one entry per framework lesson. The orchestrator is the only writer.
 - **Cost:** no review loop. The implementer did not run its tests red or its mutants (reported honestly as partial); the orchestrator did both.
 - **Docs:** orchestrator (ui README, changelog, roadmap counts).
 
+### WP-034 — Re-pathing does not fall off a cliff when units jam — accepted 2026-12-03
+
+- **By** game-developer. `findPath` takes its blocked test from `pathBlocker`, which filters the structures and the mobile blockers once per search; `blockerIndex` (new `blockers.ts`) files each blocker under every 32-unit bucket its bounding circle can reach, and a probe runs the exact box test (`overlapsAt`, non-allocating; `overlaps` delegates to it) only on blockers within reach. Exact: two boxes that overlap have centres closer than the sum of their circumradii. `buildScenario` gains a head-on `jam` option; `src/game/jam.bench.ts`.
+- **Proof:** the oracle (`pathBlocker.test.ts`, 28 tests) inlines the original predicate and SAT as the reference and compares every cell, off-grid points and the returned paths; the cost test was red on the unchanged engine (99,456 box tests for 2,470 probes, against <= 2 per probe) and green after (61). Implementer's mutants a-d killed.
+- **Orchestrator checks (no separate reviewer: exact change, oracle-backed):** three own mutants in a separate copy, all red against a green control: bucket lookup rounding instead of flooring (21 of 31), dead structures no longer blocking (13), prefilter reach quartered (27). Re-measured Large 100 units alternated with HEAD (performance.md): p95 116-135 -> 7.0-7.3 ms, identical search counts and outcome; 200 units at Large, max step 97 ms.
+- **Orchestrator change at acceptance:** the cost test also asserts that at least one box test was counted. Its `vi.mock` of the geometry module silently does not apply when Vitest loads modules twice (lower-case `c:` cwd, WP-067), and then `0 <= 2 x checks` passed vacuously; now it fails loudly instead.
+- **Gate:** `npm run check` exit 0 on an isolated copy of HEAD (7ab8578) plus this package: lint clean; 1,223 tests in 66 files; long suite 96; strict build. The oracle file takes about 1.7 s in total (each test under 0.5 s); fast-suite budget watched.
+- **Cost:** no review loop.
+- **Docs:** orchestrator (module map, testing, performance, changelog, roadmap counts).
+
 ## Framework notes
 
 Lessons about the orchestration itself: bad assignments, contract defects,

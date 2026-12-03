@@ -15,7 +15,8 @@ together at run time.
 | `world.ts` | World size as data: `MapSize` (medium, large, xlarge) and `SIZE_SCALE`, Medium's size, the fog and path cells and the edge margin, `fogGrid` / `pathGrid` derived from a layout's size, and `sizedCoast` — the one place the coast rule for larger maps lives (owner question D13) | none |
 | `city.ts` | City generator (not yet used by the game): `generateCities(seed, world)` turns a seed and injected terrain samplers into buildings on lots, streets on the path lattice, an occupancy grid of building ids and `buildingAt`; pure, own random stream, refuses parameters that cannot build; joins every city it can reach into one street network. Interface: [brief WP-043](../../orchestration/briefs/WP-043.md) | `terrain.ts` (type only), `random.ts` |
 | `weather.ts` | Rain/wind cycle from simulation time; wet-ground mobility; rain visibility factor | types only |
-| `geometry.ts` | Game-scale footprints derived from platform dimensions, oriented-box overlap, terrain line of sight, ride factor | `platforms.ts`, `terrain.ts` |
+| `geometry.ts` | Game-scale footprints derived from platform dimensions, oriented-box overlap (`overlaps`, and `overlapsAt` without allocating), terrain line of sight, ride factor | `platforms.ts`, `terrain.ts` |
+| `blockers.ts` | `blockerIndex`: the moving units one route search must go around, bucketed by position so each path node tests only nearby units with the exact box test; same answers as testing every unit | `geometry.ts` |
 | `formation.ts` | Group destination slots (`assignFormation`) and group pacing (`formationSpeedCaps`) | `geometry.ts` types |
 | `logistics.ts` | Supply-truck and recovery-vehicle stores, service need and service transfer | types from `engine.ts` |
 | `progression.ts` | Rank table, rank lookup, career record, medals | types from `engine.ts` |

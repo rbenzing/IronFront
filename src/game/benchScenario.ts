@@ -20,6 +20,8 @@ export interface ScenarioOptions{
  size?:MapSize;
  /** Distance between the fronts at the start (default MEET_GAP). Wider than MEET_GAP, every unit is ordered to march to the MEET_GAP formation, so pathfinding runs. */
  gap?:number;
+ /** Each army is ordered to the other's formation, so the two blocks must pass through each other: units jam head-on and re-plan around one another. */
+ jam?:boolean;
 }
 type Orderable={orderMove(a:Actor,x:number,y:number):void};
 
@@ -29,7 +31,7 @@ type Orderable={orderMove(a:Actor,x:number,y:number):void};
  * With a wider `gap` the armies start apart and march (A*) to that same formation; a respawned unit marches again (see replenish).
  */
 export function buildScenario(perTeam:number,options:ScenarioOptions={}):Scenario{
- const {size,gap=MEET_GAP}=options;
+ const {size,gap=MEET_GAP,jam=false}=options;
  const engine=size===undefined?new GameEngine({seed:BENCH_SEED}):new GameEngine({seed:BENCH_SEED,sandboxSeed:BENCH_SEED,size});
  // The terrain functions read a module-level layout, which the app sets when a game starts (App.startGame): do the same, so one scenario is
  // live at a time and the caller restores IRON_VALLEY afterwards.
@@ -43,7 +45,8 @@ export function buildScenario(perTeam:number,options:ScenarioOptions={}):Scenari
    const col=Math.floor(i/rows),row=i%rows,kind=MIX[i%MIX.length];
    const y=top+(row-rows/2)*SPACING,goalX=centreX+sign*(MEET_GAP/2+col*SPACING),x=goalX+sign*(gap-MEET_GAP)/2;
    const slot:Slot={kind,team,x,y,actor:engine.spawn(kind,team,x,y)};
-   if(gap!==MEET_GAP){slot.goal={x:goalX,y};march(engine,slot);}
+   if(jam){slot.goal={x:2*centreX-goalX,y};march(engine,slot);}
+   else if(gap!==MEET_GAP){slot.goal={x:goalX,y};march(engine,slot);}
    slots.push(slot);
   }
  }

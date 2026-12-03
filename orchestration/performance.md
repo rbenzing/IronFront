@@ -62,6 +62,21 @@ Re-measure when WP-034 (re-pathing cliff) changes the 200-unit row.
 
 **Verdict: Large is not offered yet.** The gate set for offering it (100 units: mean ≤ 25 ms, p95 ≤ 50 ms) fails on p95 by 3–6× in every pair, and at 200 units single steps freeze for up to 9.5 s. Medium misses the same p95 at 100 units. A CPU profile (Large, 100 units) puts about two thirds of the time in `findPath`'s dynamic blocked check: one `actors.some` with an object spread per expanded node, so a re-plan in a jam is O(nodes × actors) and can search every cell. That is WP-034; the gate is re-run when it lands. The frame half of the gate (200 units at Large within 8.3 ms) was not measured, since the simulation half decides.
 
+### After WP-034 (exact path-blocking index)
+
+Same bench, Large only unless stated, 2026-12-03. Orchestrator re-measure, alternated with HEAD 7ab8578:
+
+| Units | Build | Mean | p95 | p99 | Max |
+|---|---|---|---|---|---|
+| 100 | before | 17.45 | 116.17 | 294.33 | 820.51 |
+| 100 | WP-034 | 2.88 | 6.96 | 14.28 | 37.01 |
+| 100 | before | 21.13 | 134.57 | 351.46 | 1,099.59 |
+| 100 | WP-034 | 3.04 | 7.30 | 15.80 | 42.31 |
+| 200 | WP-034 | 12.25 | 38.47 | 56.23 | 97.31 |
+| 200, Medium (campaign scenario) | WP-034 | 29.61 | 40.34 | 47.41 | 136.95 |
+
+Search counts, respawns and distance travelled are identical before and after: the change is exact. **The simulation half of the Large gate now passes** (100 units: mean <= 25, p95 <= 50; 200 units: no step over 1 s). The implementer's head-on jam bench (`src/game/jam.bench.ts`, 300 steps, Large) went from 19.2 / 48.0 / 1,166 ms (mean / p95 / max) to 5.7 / 8.9 / 32 at 100 units and from 246 / 1,665 / 5,203 to 22 / 60 / 123 at 200.
+
 ## Rendering measurements
 
 Browser, old and new renderer in one page, `draw` followed by `gl.finish()`,
