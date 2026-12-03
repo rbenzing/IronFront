@@ -67,7 +67,8 @@ update, merging two agents' output).
 | `orchestration/briefs/WP-NNN.md` | design hand-offs from a review or design pass to the package that implements them | when writing that package's contract |
 | [docs/roadmap.md](docs/roadmap.md), [docs/adr/](docs/adr/README.md), [docs/game-design/](docs/game-design/README.md) | project status, decisions, design requirements | as the work needs |
 
-You are the only writer of `orchestration/`. Trust these files and the code over
+You are the only writer of `orchestration/`, except that a reviewer writes its
+own report under `orchestration/reviews/`. Trust these files and the code over
 anything remembered from a conversation; if they disagree with the code, the
 code wins and you fix the file.
 

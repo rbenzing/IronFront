@@ -16,10 +16,14 @@ Focus for this run: $ARGUMENTS
 3. Choose a batch of `ready` packages with disjoint file locks (the focus above
    narrows the choice). Mark them `in-progress` in `backlog.md`.
 4. For each, write a task contract exactly in the format in
-   `orchestration/protocol.md`, route it with `orchestration/registry.md`, and
-   launch the whole batch in one message.
-5. On each report: read the diff, run the gate yourself, then launch the
-   independent reviewers the gates require (in one message). Turn every blocker
+   `orchestration/protocol.md` (including the Proof field), route it with
+   `orchestration/registry.md`, and launch the whole batch in one message. Do
+   not launch more agents than the usage budget lets finish: a limit that ends
+   a run loses whatever is not on disk.
+5. On each report: read the diff, run the gate yourself on an isolated copy,
+   then launch the independent reviewers the gates require (in one message).
+   Reviewers write their report to `orchestration/reviews/` before handing
+   back. Turn every blocker
    or major finding into a remediation task for the implementer and repeat.
 6. When all gates pass: have `documentation-engineer` update the docs, append
    the acceptance with its evidence to `orchestration/log.md`, set the package

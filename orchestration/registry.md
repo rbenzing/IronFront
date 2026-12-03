@@ -63,9 +63,12 @@ implementer is a recorded gap, not a hidden one.
    [backlog.md](backlog.md)).
 2. Config, dependencies, lint, CI → `build-engineer`. Scripts and harnesses →
    `tooling-engineer`.
-3. The implementer never reviews its own package. Every code package gets
-   `code-reviewer`; packages with gameplay behaviour also get `qa-expert`;
-   boundary, loop, schema or ADR changes also get `architect-reviewer`.
+3. The implementer never reviews its own package. A package that changes
+   behaviour under `src/game/` or `src/render/`, or parses outside input, gets
+   `code-reviewer`; gameplay behaviour also gets `qa-expert`; boundary, loop,
+   schema or ADR changes also get `architect-reviewer`. Configuration, tooling,
+   documentation and read-only design packages may be reviewed by the
+   orchestrator alone, with the reason recorded in `log.md`.
 4. Unknown technique or missing reference data → research first
    (`research-analyst`, `data-researcher`), then implement.
 5. A package that needs more than a handful of file reads to brief → ask
