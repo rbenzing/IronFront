@@ -43,6 +43,10 @@ Deliverables  <code, tests, docs — and the completion report below>
 
 Rules for writing a contract:
 
+- **Per-frame paths carry a performance line.** If the change adds work to
+  `planFrame`, the GL executor or `step()`, the Acceptance names the bench and
+  its extreme case (for selection: every actor selected) and a ratio to HEAD
+  measured alternated. WP-068 omitted it and planning went from 1.2 to 20 ms.
 - **Proof.** An acceptance line with no test that fails on the unchanged code
   is not accepted. The implementer shows the red run. (Seven of the first
   eight reviewed packages had tests that never reached the new code.)
@@ -114,7 +118,9 @@ Rules for a review:
   (`cmd //c "mklink /J <copy>\\node_modules C:\\GIT\\IronFront\\node_modules"`),
   mutate and run there. Never delete that folder recursively while the
   junction is inside it: remove the link first (`cmd //c rmdir`), or leave the
-  folder.
+  folder. If removing the link fails or the link is still there afterwards,
+  leave the folder and say so in the report: a recursive delete then follows
+  the link into the shared `node_modules` (WP-068 did this; it survived).
 - **Do the most valuable checks first** — hostile inputs, the mutation sweep —
   and keep commentary short. A usage limit can end a run at any point.
 - A `blocker` or `major` finding fails the gate and becomes a remediation

@@ -268,6 +268,17 @@ gate, and one entry per framework lesson. The orchestrator is the only writer.
 - **Cost:** no review loop.
 - **Docs:** orchestrator (module map, testing, performance, changelog, roadmap counts).
 
+### WP-068 — Selection marker sits on the ground and is see-through — accepted 2026-12-03
+
+- **Owner request:** "the units ghost reticle when selected is clipping the ground and look hokey we could add some transparency to it also".
+- **By** game-developer. `FramePlan.markerBand`: a 1.75-wide outline over footprint + 5 (structures 60 x 45 + 5), rotated with the actor, edges cut into pieces of at most 3 units, every vertex at the drawn mesh height (read from the cached corner heights, `meshHeight`) plus 0.3; its own `selection` range at opacity 0.5 (`SELECTION_OPACITY`), drawn in the blended, depth-tested, depth-write-off block after the opaque scene and before the bars. The marker left the shadow-caster range, which was then empty and has been removed (`casterVertices`). The legacy oracle's marker was removed as a recorded intended change.
+- **Remediation R1 (performance):** the first version planned a frame with all 200 actors selected in 19.9 ms (HEAD 1.2): `drawnHeight` per vertex. The contract had no performance line (orchestrator's omission; framework note below). R1 reads the cached heights and allocates nothing per call; a work-bound test (at most 4 terrain samples per selected actor) was red on the first version (4,056 against 32).
+- **Orchestrator checks (no separate reviewer: plan-only change, oracle and sweep backed):** implementer's mutants a-d red; three own mutants red against a green control: triangle diagonal flipped (2 of 11), cell index one column over (2), fog lift not removed (1). Bench alternated with HEAD (performance.md): a tenth selected 0.97-1.11x; all selected 1.37-1.63x against a 1.5x target, accepted as borderline (+0.5 ms, plan 1.6-1.8 ms). Browser on the isolated copy's dev server: campaign base with all units and a structure selected; a sandbox with tanks on both flanks of the ridge, on the beach and patrol craft on the water, close up at a low angle and turned: the band follows the slope with no part hidden or floating, is translucent and stays under the bars; 0 console errors.
+- **Implementer process fault:** after a junction unlink failed in its temp copy, it deleted the folder recursively anyway. The shared `node_modules` survived (`npm ls` clean, gates green). protocol.md now says to leave such a folder and report it.
+- **Gate:** `npm run check` exit 0 on an isolated copy of HEAD (0965d24) plus this package: lint clean; 1,234 tests in 68 files; long suite 96; strict build.
+- **Cost:** one remediation loop (R1, performance).
+- **Docs:** orchestrator (testing, performance, changelog, roadmap counts).
+
 ## Framework notes
 
 Lessons about the orchestration itself: bad assignments, contract defects,
@@ -375,6 +386,11 @@ missing gates, wasted context. Each note names what changed as a result.
 - **Applied the same day to protocol.md:** Proof sweeps the property's input axes; a remediation contract states the broken property; a re-review re-runs the earlier repro and sweep first; small oracle-backed packages may be reviewed by the orchestrator's isolated gate and mutants (recorded); browser checks exercise the extreme the feature exists for.
 - **Orchestrator habits:** replay only mutants in rewritten code; one cost line per review loop in each acceptance entry from now on; if WP-056's next review fails, a fresh implementer.
 - **Not changed:** reports on disk and created first; mutation only in a copy; isolated-copy acceptance; reviewer sweeps; naming mutants; architecture review for boundary and camera changes.
+
+### Framework note — 2026-12-03: a per-frame change needs a performance line in its contract
+
+- **Event:** WP-068's contract (selection marker) listed the visual property, its proof and mutants, but no bench, although protocol.md's quality gates require a performance measurement for any per-frame path. The implementer reasonably did not measure; the orchestrator's re-measure found frame planning 17x slower with every actor selected, and the package took a remediation loop.
+- **Change:** protocol.md's contract rules now require a performance acceptance line for any change to `planFrame`, the GL executor or `step()`, naming the bench, its extreme case and a ratio to HEAD measured alternated.
 
 ### Framework note — 2026-12-03: commit exactly the gated file set
 

@@ -94,6 +94,18 @@ test: 207 draw calls and 21,906 triangles over the shadow and colour passes,
 against the frame budget of 600 and 1,500,000. The full roster in view plans
 1,541 draw calls: over budget until batching by material lands.
 
+### Selection marker (WP-068) — mean ms per `planFrame`, 200 actors, 1920 x 1080
+
+Orchestrator, alternated with HEAD 0965d24, 2026-12-03 (`src/render/plan.bench.ts`; the all-selected bench is new):
+
+| Pair | HEAD, a tenth selected | WP-068 | HEAD, all selected | WP-068 |
+|---|---|---|---|---|
+| 1 | 1.02 | 1.13 | 1.13 | 1.65 |
+| 2 | 1.03 | 1.07 | 1.10 | 1.79 |
+| 3 | 1.09 | 1.05 | 1.16 | 1.58 |
+
+The first version sampled the terrain at every marker vertex (all selected: 19.9 ms); the accepted one reads the cached mesh heights. All selected is 1.37-1.63x HEAD against a target of 1.5x: accepted as borderline because the absolute cost is about 0.5 ms for about 60,000 marker vertices, well inside the 8.3 ms frame. Fewer vertices would need longer segments, which the ground-hugging margin (0.11-0.54 within 0.6) does not allow.
+
 ## Where the time goes
 
 Profiles at 100 units (Node CPU profiler on a bundle outside the repository).

@@ -16,6 +16,12 @@ the [roadmap](../roadmap.md).
 
 ---
 
+## Unreleased — the selection marker sits on the ground and is see-through (owner request)
+
+- **Visible change.** A selected unit's marker was an opaque flat box at the height of the ground under the unit's centre, so on a slope one side sank into the hill and the other floated. It is now a half-transparent outline (opacity 0.5, same pale colour) that follows the drawn ground at every point, sits on the water under ships, and casts no shadow. It never covers a health bar.
+- **Cost:** planning a frame with all 200 actors selected takes about 0.5 ms more than before (1.6-1.8 ms against 1.1); with a tenth selected there is no measurable difference. The marker reads the ground heights cached when the terrain is built.
+- **Validation:** checked in a browser on an isolated copy: tanks on both flanks of a ridge, on the beach, and patrol craft on the water, close up at a low angle; no console errors. `npm run check` exits 0 on an isolated copy: lint clean, 1,234 tests in 68 files, the long suite 96 tests in 6 files, strict build.
+
 ## Unreleased — no more freezes when units jam
 
 - **Faster re-planning, identical play.** When a unit is blocked and re-plans its route, the search now tests only the units near each step of the route instead of every unit on the map. Every route is exactly the same as before. A 100-unit battle on a Large map went from about 120 ms for the slowest steps (and freezes near a second) to about 7 ms; 200 units no longer freeze for seconds, and the 200-unit Medium battle runs about twice as fast.

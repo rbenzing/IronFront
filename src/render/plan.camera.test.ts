@@ -83,14 +83,12 @@ describe('overlays are placed with the camera matrix',()=>{
   const anchor=worldToScreen(a.x,a.y,ground+12,c,VIEW,sp())!,o=plan.overlay.first*V,v=plan.vertices;
   const centreX=(v[o]+v[o+V*1])/2,centreY=(v[o+1]+v[o+V*2+1])/2;
   expect(Math.abs(centreX-anchor.x)).toBeLessThan(1);expect(Math.abs(centreY-(anchor.y-9+2.5))).toBeLessThan(1);
-  // The marker: the top face's four corners, projected, average to the unit's own ground point.
-  // (The mean of the projected corners is not the projection of the centre under perspective, so the marker is checked two ways:
-  // it is centred on the unit in the world, and its projected outline contains the unit's projected point.)
-  const m=viewProjection(c,VIEW,new Float64Array(16)),s=sp(),own=worldToScreen(a.x,a.y,ground+.1,c,VIEW,sp())!,corners=[0,1,2,5],px:number[]=[],py:number[]=[];let wx=0,wy=0;
-  for(const k of corners){wx+=v[k*V]/4;wy+=v[k*V+1]/4;const q=projectToScreen(m,VIEW,v[k*V],v[k*V+1],v[k*V+2],s)!;px.push(q.x);py.push(q.y);}
-  expect(Math.hypot(wx-a.x,wy-a.y)).toBeLessThan(1e-3);
-  const side=(i:number)=>{const j=(i+1)%4;return (px[j]-px[i])*(own.y-py[i])-(py[j]-py[i])*(own.x-px[i]);};
-  const signs=[0,1,2,3].map(side);expect(signs.every(x=>x>0)||signs.every(x=>x<0)).toBe(true);
+  // The marker: a band round the unit. It is centred on the unit in the world, and its projected outline contains the unit's projected point.
+  const m=viewProjection(c,VIEW,new Float64Array(16)),s=sp(),own=worldToScreen(a.x,a.y,ground+.1,c,VIEW,sp())!,first=plan.selection.first,count=plan.selection.count;
+  let wx=0,wy=0,x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+  for(let k=first;k<first+count;k++){wx+=v[k*V]/count;wy+=v[k*V+1]/count;const q=projectToScreen(m,VIEW,v[k*V],v[k*V+1],v[k*V+2],s)!;x0=Math.min(x0,q.x);x1=Math.max(x1,q.x);y0=Math.min(y0,q.y);y1=Math.max(y1,q.y);}
+  expect(count).toBeGreaterThan(0);expect(Math.hypot(wx-a.x,wy-a.y)).toBeLessThan(1e-3);
+  expect(own.x).toBeGreaterThan(x0);expect(own.x).toBeLessThan(x1);expect(own.y).toBeGreaterThan(y0);expect(own.y).toBeLessThan(y1);
  });
  it('an overlay anchor behind the camera is skipped without NaN (a selected unit with a path behind it draws no bar and no path)',()=>{
   const c:Camera={x:620,y:450,distance:400,yaw:0,pitch:MIN_PITCH},ref=referenceCamera(c,VIEW);

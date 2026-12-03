@@ -36,15 +36,15 @@ describe('the opening scene (seed 1, zoom 1)',()=>{
 });
 
 describe('passes other than the lit scene',()=>{
- it('counts selection markers in both lit passes, and particles, rain and overlays as their own draws',()=>{
+ it('counts the selection marker with the particles (blended, no shadow), and particles, rain and overlays as their own draws',()=>{
   const e=new GameEngine({seed:1});e.revealExplored();const a=e.actors.find(x=>x.team==='blue')!;a.selected=true;a.hp=a.maxHp/2;
   const particles=[{kind:'smoke' as const,x:a.x,y:a.y,z:5,age:.5,life:2,size:3},{kind:'flash' as const,x:a.x,y:a.y,z:5,age:.1,life:.18,size:9}];
   const p=planFrame(sceneOf(e.actors,{vision:e.visionSources,explored:(x,y)=>e.isExplored(x,y),particles}),camera(),VIEW);
-  expect(p.casterVertices).toBe(5*2*3);
+  expect(p.selection.count).toBeGreaterThan(0);
   const [shadow,colour,part,,overlay]=p.passes;
-  expect(shadow.drawCalls).toBe(1+1+p.batchCount);
-  expect(colour.drawCalls).toBe(1+1+p.batchCount);
-  expect(part.drawCalls).toBe(2);expect(part.triangles).toBe(16);
+  expect(shadow.drawCalls).toBe(1+p.batchCount);
+  expect(colour.drawCalls).toBe(1+(p.sceneVertices>0?1:0)+p.batchCount);
+  expect(part.drawCalls).toBe(3);expect(part.triangles).toBe(16+p.selection.count/3);
   expect(overlay.drawCalls).toBe(1);expect(overlay.triangles).toBeGreaterThan(0);
  });
  it('rains only inside vision',()=>{
@@ -61,8 +61,8 @@ describe('frame budgets',()=>{
   const p=planFrame(roster(),camera(),VIEW);
   expect(p.batchCount).toBeGreaterThan(FRAME_BUDGET.drawCalls/2);
   expect(p.stats.drawCalls).toBe(p.passes.reduce((n,x)=>n+x.drawCalls,0));
-  expect(p.casterVertices).toBeGreaterThan(0);
-  expect(p.passes[0].drawCalls).toBe(2+p.batchCount);
+  expect(p.selection.count).toBeGreaterThan(0);
+  expect(p.passes[0].drawCalls).toBe(1+p.batchCount);
   const violations=frameBudgetViolations(p.stats);
   expect(violations).toHaveLength(1);
   expect(violations[0]).toMatch(/^draw calls \d+ exceed the budget of 600$/);

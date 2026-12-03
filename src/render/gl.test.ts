@@ -69,12 +69,12 @@ function expectLitPass(plan:FramePlan,draws:DrawSnapshot[],shadow:boolean,vertic
 function expectFrame(plan:FramePlan,draws:DrawSnapshot[],rec:Rec){
  const checked=new Set<string>();let at=0;const take=(n:number)=>draws.slice(at,at+=n);
  const [shadowPass,colourPass,particlePass,rainPass,overlayPass]=plan.passes;
- expectLitPass(plan,take(shadowPass.drawCalls),true,plan.casterVertices,checked);
+ expectLitPass(plan,take(shadowPass.drawCalls),true,0,checked);
  expectLitPass(plan,take(colourPass.drawCalls),false,plan.sceneVertices,checked);
  const particles=take(particlePass.drawCalls),rain=take(rainPass.drawCalls),overlay=take(overlayPass.drawCalls);
  expect(at).toBe(draws.length);
- // Particles in layer order, then rain: depth-tested, not depth-writing, alpha-blended, unlit, over the dynamic stream.
- const ranges=[...plan.particleRanges.filter(r=>r.count>0),...(plan.rain.count>0?[plan.rain]:[])];
+ // The selection markers, then particles in layer order, then rain: depth-tested, not depth-writing, alpha-blended, unlit, over the dynamic stream.
+ const marker=plan.selection.count>0?[plan.selection]:[],ranges=[...marker,...plan.particleRanges.filter(r=>r.count>0),...(plan.rain.count>0?[plan.rain]:[])];
  [...particles,...rain].forEach((d,i)=>{
   const r=ranges[i];
   expect(d).toMatchObject({call:'drawArrays',first:r.first,count:r.count,framebuffer:null,viewport:[0,0,W,H],depthMask:false,blendFunc:['SRC_ALPHA','ONE_MINUS_SRC_ALPHA']});
@@ -82,7 +82,7 @@ function expectFrame(plan:FramePlan,draws:DrawSnapshot[],rec:Rec){
   expect(d.uniforms).toMatchObject({unlit:1,opacity:r.opacity,instanced:0,shadowPass:0,viewProj:Array.from(plan.viewProj)});
   expectVertexLayout(d,plan.vertices,plan.vertexCount,checked);
  });
- expect(particles.map(d=>d.first)).toEqual(plan.particleRanges.filter(r=>r.count>0).map(r=>r.first));
+ expect(particles.slice(marker.length).map(d=>d.first)).toEqual(plan.particleRanges.filter(r=>r.count>0).map(r=>r.first));
  overlay.forEach(d=>{
   expect(d).toMatchObject({call:'drawArrays',first:plan.overlay.first,count:plan.overlay.count,framebuffer:null,viewport:[0,0,W,H],depthMask:true});
   expect(d.caps).toEqual([]);expect(d.uniforms).toMatchObject({unlit:1,opacity:1,instanced:0,viewProj:Array.from(plan.overlayProj)});

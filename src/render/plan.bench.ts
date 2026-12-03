@@ -15,4 +15,6 @@ function scene():PlanScene{
 describe('planFrame',()=>{
  const s=scene(),camera={x:620,y:450,distance:1200,yaw:.3,pitch:.96},view={width:1920,height:1080},plan=new FramePlan();
  bench('200 actors, reused plan',()=>{planFrame(s,camera,view,plan);});
+ const all={...s,actors:s.actors.map(a=>({...a,selected:true}))};
+ bench('200 actors, all selected',()=>{planFrame(all,camera,view,plan);});
 });

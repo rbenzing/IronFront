@@ -74,6 +74,15 @@ export interface PlanScene {
 export const PARTICLE_KINDS:readonly ParticleKind[]=['dust','smoke','debris','fire','flash'];
 const PASS_NAMES:readonly PassName[]=['shadow','colour','particles','rain','overlay'];
 const RAIN_OPACITY=.45;
+/** The selection marker: a translucent frame band that follows the drawn ground. Opacity of its draw. */
+export const SELECTION_OPACITY=.5;
+/** How far the marker floats above the drawn ground (world units). Its vertices sit exactly on the mesh's planes, so the lift only
+ * has to cover the sag of a straight segment across a crease of the mesh (a convex crease of slope change d under a segment of length
+ * L lets the chord dip about d*L/4 below the surface: at most about .25 at the steepest creases (the coast ramp) with L=3; the sweep in
+ * selectionMarker.test.ts measured the marker between .11 and .54 above the drawn ground) plus depth-buffer resolution; .3 keeps it clear of that and well under the .6 the property allows. */
+export const SELECTION_LIFT=.3;
+/** Width of the marker's band, and the longest segment of its edges (each edge is cut so no piece is longer), in world units. */
+export const SELECTION_BAND=1.75,SELECTION_SEGMENT=3;
 const CELL=TERRAIN_CELL;
 
 /** Is a point inside any vision circle. */
@@ -111,6 +120,20 @@ export function buildFogHeights(world:WorldBounds):Float64Array {
  for(let cy=0,i=0;cy<=rows;cy++)for(let cx=0;cx<=cols;cx++)heights[i++]=surfaceHeight(cx*CELL,cy*CELL)+FOG_LIFT;
  return heights;
 }
+/** The height of the drawn terrain mesh at a point, read from the cached corner heights (`buildFogHeights`, which carry `FOG_LIFT`): the same
+ * triangle plane `drawnHeight` evaluates, with no terrain sampling. Clamped to the world as `drawnHeight` is. `stride` is cols+1. */
+function meshHeight(fog:Float64Array,stride:number,world:WorldBounds,px:number,py:number):number {
+ const x=Math.min(Math.max(px,0),world.width-1e-9),y=Math.min(Math.max(py,0),world.height-1e-9);
+ const cx=Math.floor(x/CELL),cy=Math.floor(y/CELL),u=x/CELL-cx,v=y/CELL-cy,i=cy*stride+cx;
+ const a=fog[i]-FOG_LIFT,b=fog[i+1]-FOG_LIFT,d=fog[i+stride]-FOG_LIFT,e=fog[i+stride+1]-FOG_LIFT;
+ return u>=v?a+u*(b-a)+v*(e-b):a+v*(d-a)+u*(e-d);
+}
+/** Where in the corner scratch each of a marker segment's six vertices is read: outer previous, outer next, inner next; outer previous, inner next, inner previous. */
+const MARKER_CORNERS=[0,6,9,0,9,3];
+/** The marker's outer and inner vertex for the rectangle-local point (u, v) into q[o..o+5]: x, y, z each, the inner one scaled in by `sl`, `sw`. */
+function markerPoint(q:Float64Array,o:number,a:Actor,c:number,s:number,sl:number,sw:number,u:number,v:number,fog:Float64Array,stride:number,world:WorldBounds):void {
+ for(let k=0;k<2;k++){const p=k?sl*u:u,t=k?sw*v:v,x=a.x+p*c-t*s,y=a.y+p*s+t*c;q[o+k*3]=x;q[o+k*3+1]=y;q[o+k*3+2]=meshHeight(fog,stride,world,x,y)+SELECTION_LIFT;}
+}
 /** The reusable result of `planFrame`: batches for every pass over shared instance and vertex storage, and the counters. */
 export class FramePlan {
  /** The matrix the shaders use for the shadow and colour passes and for particles, rounded from `matrix`. */
@@ -130,13 +153,16 @@ export class FramePlan {
  /** The batches of this frame in draw order: the first `batchCount` entries. */
  readonly batches:readonly Batch[]=this.records;
  batchCount=0;
- /** The dynamic vertex stream (VERTEX_FLOATS each): shadow casters, then the rest of the lit scene, then particles, rain, overlays. */
+ /** The dynamic vertex stream (VERTEX_FLOATS each): the lit scene (no shadow casters: only terrain and batches cast), then the selection markers, particles, rain, overlays. */
  vertices=new Float32Array(VERTEX_FLOATS*4096);
  vertexFloats=0;
- /** Vertices [0, casterVertices) are drawn in the shadow pass; [0, sceneVertices) in the colour pass. */
- casterVertices=0;
+ /** Vertices [0, sceneVertices) are drawn in the colour pass. The shadow pass draws no dynamic vertices: only the terrain and the instanced batches cast. */
  sceneVertices=0;
  readonly particleRanges:VertexRange[]=PARTICLE_KINDS.map(()=>({first:0,count:0,opacity:0}));
+ /** The selection markers: translucent, depth-tested, no shadow. Drawn after the lit scene and before the particles and bars. */
+ readonly selection:VertexRange={first:0,count:0,opacity:SELECTION_OPACITY};
+ /** The actors whose marker is drawn this frame (selected and in view); filled while the instances are staged. */
+ readonly marked:Actor[]=[];
  readonly rain:VertexRange={first:0,count:0,opacity:RAIN_OPACITY};
  readonly overlay:VertexRange={first:0,count:0,opacity:1};
  /** One range per move-order line, drawn after the overlay with blending at the line's own opacity: the first `lineCount` are valid. The pool only grows. */
@@ -161,9 +187,9 @@ export class FramePlan {
  private r=0;private g=0;private b=0;
 
  /** @internal */ begin():void {
-  this.frame++;this.batchCount=0;this.instanceCount=0;this.vertexFloats=0;this.casterVertices=0;this.sceneVertices=0;
+  this.frame++;this.batchCount=0;this.instanceCount=0;this.vertexFloats=0;this.sceneVertices=0;
   for(const range of this.particleRanges)range.count=0;
-  this.rain.count=0;this.overlay.count=0;this.lineCount=0;
+  this.rain.count=0;this.selection.count=0;this.marked.length=0;this.overlay.count=0;this.lineCount=0;
  }
  /** @internal */ batchFor(faces:readonly Face[]):BatchRecord {
   let batch=this.byFaces.get(faces);
@@ -207,19 +233,30 @@ export class FramePlan {
  }
  /** @internal Where the next vertex goes, in vertices. */
  get vertexCount():number {return this.vertexFloats/VERTEX_FLOATS;}
- /** @internal A box on the ground at the actor, rotated with it: the selection marker. */
- box(a:Actor,z:number,l:number,w:number,h:number,r:number,g:number,b:number):void {
-  const c=Math.cos(a.angle),s=Math.sin(a.angle),base=surfaceHeight(a.x,a.y),q=this.corners;
-  for(let i=0;i<8;i++){
-   const u=(i&1)^((i>>1)&1)?l/2:-l/2,v=(i&2)?w/2:-w/2,k=i<4?0:h;
-   q[i*3]=a.x+u*c-v*s;q[i*3+1]=a.y+u*s+v*c;q[i*3+2]=base+z+k;
+ /** @internal The selection marker: a band `SELECTION_BAND` wide round the rectangle `l` by `w` about the actor, rotated with it. Every
+  * edge is cut into pieces no longer than `SELECTION_SEGMENT` and every vertex is at the drawn terrain's height at its own point plus
+  * `SELECTION_LIFT` (read from the cached mesh heights, so a vertex costs a few multiplications), so the band lies on a slope instead of sinking into it. */
+ markerBand(a:Actor,l:number,w:number,r:number,g:number,b:number,fog:Float64Array,stride:number,world:WorldBounds):void {
+  const c=Math.cos(a.angle),s=Math.sin(a.angle),hl=l/2,hw=w/2,sl=(hl-SELECTION_BAND)/hl,sw=(hw-SELECTION_BAND)/hw,q=this.corners;
+  // q[0..5]: the previous outer and inner vertex; q[6..11]: the next. The walk is the rectangle's four sides, corner to corner.
+  this.colour(r,g,b);
+  markerPoint(q,0,a,c,s,sl,sw,-hl,-hw,fog,stride,world);
+  for(let side=0;side<4;side++){
+   const x0=side===1||side===2?hl:-hl,y0=side>=2?hw:-hw,x1=side===0||side===1?hl:-hl,y1=side===1||side===2?hw:-hw,n=Math.ceil(Math.hypot(x1-x0,y1-y0)/SELECTION_SEGMENT);
+   for(let i=1;i<=n;i++){
+    markerPoint(q,6,a,c,s,sl,sw,x0+(x1-x0)*i/n,y0+(y1-y0)*i/n,fog,stride,world);
+    this.markerSegment(q);
+    for(let k=0;k<6;k++)q[k]=q[6+k];
+   }
   }
-  this.colour(r,g,b);this.quad(q[12],q[13],q[14],q[15],q[16],q[17],q[18],q[19],q[20],q[21],q[22],q[23]);
-  for(let i=0;i<4;i++){
-   const j=(i+1)%4,shade=i%2?.65:.8;
-   this.colour(r*shade,g*shade,b*shade);
-   this.quad(q[i*3],q[i*3+1],q[i*3+2],q[j*3],q[j*3+1],q[j*3+2],q[(j+4)*3],q[(j+4)*3+1],q[(j+4)*3+2],q[(i+4)*3],q[(i+4)*3+1],q[(i+4)*3+2]);
-  }
+ }
+ /** One segment of the marker band, two triangles, from the corner scratch `q` (previous outer and inner vertex, then the next pair),
+  * written in one reserve: a select-all frame draws tens of thousands of these vertices. */
+ private markerSegment(q:Float64Array):void {
+  this.reserve(6*VERTEX_FLOATS);
+  const v=this.vertices,r=this.r,g=this.g,b=this.b;let o=this.vertexFloats;
+  for(let k=0;k<6;k++){const at=MARKER_CORNERS[k];v[o]=q[at];v[o+1]=q[at+1];v[o+2]=q[at+2];v[o+3]=r;v[o+4]=g;v[o+5]=b;o+=VERTEX_FLOATS;}
+  this.vertexFloats=o;
  }
  /** @internal A rectangle (x, y, width, height) in centred screen pixels, for the overlay pass. */
  bar(x:number,y:number,w:number,h:number,r:number,g:number,b:number):void {this.colour(r,g,b);this.quad(x,y,0,x+w,y,0,x+w,y+h,0,x,y+h,0);}
@@ -249,10 +286,9 @@ export function planFrame(scene:PlanScene,camera:ProjectionCamera,view:Projectio
   for(const {part} of drawnParts(a,time,m,view,ground)){
    out.stage(out.batchFor(part.faces),a.x+part.x*cos-part.y*sin,a.y+part.x*sin+part.y*cos,ground+part.z,a.angle+part.angle,part.pitch??0);
   }
-  if(a.selected){const f=footprint(a.kind),structure=catalog[a.kind].domain==='structure';out.box(a,-.2,(structure?60:f.length)+5,(structure?45:f.width)+5,.3,.8,.85,.45);}
+  if(a.selected)out.marked.push(a);
  }
  out.finishInstances();
- out.casterVertices=out.vertexCount;
 
  // The rest of the lit scene: ore, shots, and the shroud over ground never explored.
  for(const f of scene.ore){
@@ -279,6 +315,11 @@ export function planFrame(scene:PlanScene,camera:ProjectionCamera,view:Projectio
   out.quad(x,y,fog[i],x+CELL,y,fog[i+1],x+CELL,y+CELL,fog[i+fogStride+1],x,y+CELL,fog[i+fogStride]);
  }
  out.sceneVertices=out.vertexCount;
+
+ // Selection markers: translucent bands on the drawn ground, after the lit scene (so they never cast a shadow) and before the bars.
+ out.selection.first=out.vertexCount;
+ for(const a of out.marked){const f=footprint(a.kind),structure=catalog[a.kind].domain==='structure';out.markerBand(a,(structure?60:f.length)+5,(structure?45:f.width)+5,.8,.85,.45,scene.fogHeights,scene.world.width/CELL+1,scene.world);}
+ out.selection.count=out.vertexCount-out.selection.first;
 
  // Transparent particle layers, drawn depth-tested over the opaque scene.
  const b=cameraBasis(camera,out.basis);
@@ -347,7 +388,7 @@ export function planFrame(scene:PlanScene,camera:ProjectionCamera,view:Projectio
  return out;
 }
 
-/** Fills `passes` and `stats` from what the GL layer will draw: terrain and shadow casters in the shadow pass, terrain and the
+/** Fills `passes` and `stats` from what the GL layer will draw: the terrain and batches in the shadow pass, terrain and the
  * lit scene in the colour pass (each with the instanced batches), then the particle, rain and overlay draws. */
 function count(plan:FramePlan,terrain:Float32Array):void {
  plan.terrainTriangles=terrain.length/(3*VERTEX_FLOATS);
@@ -355,11 +396,11 @@ function count(plan:FramePlan,terrain:Float32Array):void {
  for(let i=0;i<plan.batchCount;i++){const b=plan.batches[i];batchTriangles+=b.faces.length*b.count;}
  const set=(i:number,drawCalls:number,triangles:number,instances:number)=>{const p=plan.passes[i];p.drawCalls=drawCalls;p.triangles=triangles;p.instances=instances;};
  const lit=(vertices:number)=>1+(vertices>0?1:0)+plan.batchCount;
- set(0,lit(plan.casterVertices),plan.terrainTriangles+plan.casterVertices/3+batchTriangles,plan.instanceCount);
+ set(0,lit(0),plan.terrainTriangles+batchTriangles,plan.instanceCount);
  set(1,lit(plan.sceneVertices),plan.terrainTriangles+plan.sceneVertices/3+batchTriangles,plan.instanceCount);
  let particleDraws=0,particleVertices=0;
  for(const r of plan.particleRanges)if(r.count>0){particleDraws++;particleVertices+=r.count;}
- set(2,particleDraws,particleVertices/3,0);
+ set(2,particleDraws+(plan.selection.count>0?1:0),(particleVertices+plan.selection.count)/3,0);
  set(3,plan.rain.count>0?1:0,plan.rain.count/3,0);
  let lineVertices=0;for(let i=0;i<plan.lineCount;i++)lineVertices+=plan.lines[i].count;
  set(4,(plan.overlay.count>0?1:0)+plan.lineCount,(plan.overlay.count+lineVertices)/3,0);

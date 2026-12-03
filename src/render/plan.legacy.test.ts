@@ -25,11 +25,14 @@ describe('the plan reproduces the previous renderer, float for float',()=>{
   planFrame(scene,camera,view,plan);
   const old=legacyFrame({...scene,camera,view});
   const V=VERTEX_FLOATS;
-  // Shadow casters (selection markers), then the lit scene's ore, shots and fog, in one stream.
-  expect(firstDifference(plan.vertices.subarray(0,plan.casterVertices*V),old.casters)).toBe(-1);
+  // Intended change (WP-068): the selection marker is no longer drawn into the lit scene (it was the only shadow caster), so the oracle
+  // draws none; the plan's marker range is checked in selectionMarker.test.ts. Everything else is exact.
+  // The lit scene's ore, shots and fog, in one stream.
   expect(firstDifference(plan.vertices.subarray(0,plan.sceneVertices*V),old.scene)).toBe(-1);
   // Particle layers, rain, overlays: contiguous after the scene, in the old order, with the old opacities.
-  let at=plan.sceneVertices;
+  // The selection markers sit between the lit scene and the particles.
+  expect(plan.selection.first).toBe(plan.sceneVertices);
+  let at=plan.sceneVertices+plan.selection.count;
   PARTICLE_KINDS.forEach((kind,k)=>{
    const range=plan.particleRanges[k],layer=old.particles[k];
    expect(layer.kind).toBe(kind);expect(range.first).toBe(at);expect(range.opacity).toBe(layer.opacity);
@@ -57,7 +60,7 @@ describe('the plan reproduces the previous renderer, float for float',()=>{
   expect(Array.from(plan.sun.direction)).toEqual(old.uniforms.sunDirection);
   expect(plan.sun.ambient).toBe(old.uniforms.ambient);expect(plan.sun.intensity).toBe(old.uniforms.intensity);
   if(old.uniforms.intensity<.65)seen.rainySeeds++;
-  seen.casters+=old.casters.length;seen.scene+=old.scene.length-old.casters.length;seen.rain+=old.rain.length;seen.overlay+=old.overlay.length;
+  seen.casters+=plan.selection.count*V;seen.scene+=old.scene.length;seen.rain+=old.rain.length;seen.overlay+=old.overlay.length;
  });
  it('the scenes exercised every part of the frame, or equality above would prove little',()=>{
   expect(seen.casters).toBeGreaterThan(1000);expect(seen.scene).toBeGreaterThan(10000);expect(seen.rain).toBeGreaterThan(500);expect(seen.overlay).toBeGreaterThan(5000);

@@ -49,7 +49,7 @@ The milestone order and the questions that still need the owner's decision are k
 | Check | Result |
 |---|---|
 | `npm run check` (2026-12-03) | exits 0. Runs `npm run lint`, `npm test`, `npm run test:long`, the strict type check and the production bundle |
-| `npm test` (Vitest 3, fast suite) | **1,223 tests in 66 files, all passing**, about 8–11 s depending on machine load. Excludes the long suite (`*.long.test.*`). Includes the asset gate, which `npm run check` runs through `tools/assets/manifest.test.mjs` |
+| `npm test` (Vitest 3, fast suite) | **1,234 tests in 68 files, all passing**, about 8–11 s depending on machine load. Excludes the long suite (`*.long.test.*`). Includes the asset gate, which `npm run check` runs through `tools/assets/manifest.test.mjs` |
 | `npm run test:long` (long suite: the long-battle harness `src/game/longBattle.test.ts` plus the exhaustive arrival, economy and parser-fuzz proofs in `*.long.test.*`) | **96 tests in 6 files, all passing**, about 70 s |
 | `npm run bench` (engine step benchmark, not part of the gate) | runs, about 70 s. Measurements are in the [performance log](../orchestration/performance.md) |
 | Strict type check (`tsc -b`) | passes |

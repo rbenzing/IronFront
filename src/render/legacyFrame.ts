@@ -10,7 +10,6 @@
  */
 import {catalog,type Actor,type OreField} from '../game/engine';
 import {projectileHeight,type Projectile} from '../game/combat';
-import {footprint} from '../game/geometry';
 import {terrainAt} from '../game/terrain';
 import {vegetation,weatherAt} from './Environment';
 import {battlefieldSun} from './Lighting';
@@ -28,7 +27,7 @@ export interface LegacyInput {
  camera:{x:number;y:number;distance:number;yaw:number;pitch:number};view:{width:number;height:number};
 }
 export interface LegacyFrame {
- casters:number[];scene:number[];
+ scene:number[];
  particles:{kind:string;opacity:number;data:number[]}[];rain:number[];overlay:number[];
  batches:{key:string;faces:readonly Face[];poses:number[][]}[];
  uniforms:{viewProj:number[];lightMatrix:number[];sunDirection:number[];ambient:number;intensity:number};
@@ -84,19 +83,16 @@ export function legacyFrame(input:LegacyInput):LegacyFrame{
  const tri=(a:V,b:V,c:V,col:C)=>{for(const v of [a,b,c])data.push(...v,...col);};const quad=(a:V,b:V,c:V,d:V,col:C)=>{tri(a,b,c,col);tri(a,c,d,col);};
  const sun=battlefieldSun(time),weather=weatherAt(simulationTime);sun.intensity*=1-weather.cloud;
  const groups=new Map<string,{faces:readonly Face[];poses:number[][]}>();
- const box=(a:Actor,x:number,y:number,z:number,l:number,w:number,h:number,c:C,angle=a.angle)=>{const v=(u:number,v:number,k:number):V=>[a.x+x*Math.cos(a.angle)-y*Math.sin(a.angle)+u*Math.cos(angle)-v*Math.sin(angle),a.y+x*Math.sin(a.angle)+y*Math.cos(a.angle)+u*Math.sin(angle)+v*Math.cos(angle),ground(a.x,a.y)+z+k];const q=[v(-l/2,-w/2,0),v(l/2,-w/2,0),v(l/2,w/2,0),v(-l/2,w/2,0),v(-l/2,-w/2,h),v(l/2,-w/2,h),v(l/2,w/2,h),v(-l/2,w/2,h)];quad(q[4],q[5],q[6],q[7],c);for(let i=0;i<4;i++){const j=(i+1)%4;quad(q[i],q[j],q[j+4],q[i+4],c.map(v=>v*(i%2?.65:.8)) as C);}};
  for(const a of actors){
   if(a.embarkedIn)continue;
   if(!ref.sees(a.x,a.y,ground(a.x,a.y),actorRadius(a,time)))continue;
-  const f=footprint(a.kind),d=catalog[a.kind].domain,l=d==='structure'?60:f.length,w=d==='structure'?45:f.width,key=a.kind+':'+a.team;
+  const key=a.kind+':'+a.team;
   const cos=Math.cos(a.angle),sin=Math.sin(a.angle);
   for(const {index:i,part} of visibleParts(a,time,ref.scaleAt(a.x,a.y,ground(a.x,a.y)))){
    const partKey=key+':part:'+i;let g=groups.get(partKey);if(!g){g={faces:part.faces,poses:[]};groups.set(partKey,g);}
    g.poses.push([a.x+part.x*cos-part.y*sin,a.y+part.x*sin+part.y*cos,ground(a.x,a.y)+part.z,a.angle+part.angle,part.pitch??0]);
   }
-  if(a.selected)box(a,0,0,-.2,l+5,w+5,.3,[.8,.85,.45]);
  }
- const casters=data.slice();
  for(const f of ore){if(f.remaining<=0)continue;for(let i=0;i<Math.ceil(18*f.remaining/f.capacity);i++){const x=f.x+Math.sin(i*17+f.id)*25,y=f.y+Math.cos(i*13+f.id)*17,z=ground(x,y)+.3;const c:C=[.72,.52,.19];tri([x-3,y-3,z],[x+4,y-2,z],[x,y,z+5],c);tri([x+4,y-2,z],[x,y+4,z],[x,y,z+5],[.85,.65,.29]);tri([x,y+4,z],[x-3,y-3,z],[x,y,z+5],[.55,.39,.15]);}}
  for(const shot of shots){const z=ground(shot.x,shot.y)+projectileHeight(shot)+3;const dx=Math.cos(shot.heading)*9,dy=Math.sin(shot.heading)*9;tri([shot.x-dx,shot.y-dy,z],[shot.x+2,shot.y,z+2],[shot.x,shot.y+2,z-1],[1,.77,.32]);}
  for(let y=0;y<900;y+=20)for(let x=0;x<1240;x+=20){if(explored?explored(x+10,y+10):vision.some(v=>Math.hypot(v.x-x-10,v.y-y-10)<v.radius))continue;const z=(u:number,v:number)=>ground(u,v)+.12;quad([x,y,z(x,y)],[x+20,y,z(x+20,y)],[x+20,y+20,z(x+20,y+20)],[x,y+20,z(x,y+20)],[.08,.11,.12]);}
@@ -115,7 +111,7 @@ export function legacyFrame(input:LegacyInput):LegacyFrame{
 }
  const overlay=data;
  return {
-  casters,scene,particles,rain,overlay,
+  scene,particles,rain,overlay,
   batches:[...groups].map(([key,g])=>({key,...g})),
   uniforms:{viewProj:ref.matrix,lightMatrix:Array.from(shadowMatrix(sun.direction)),sunDirection:[...sun.direction],ambient:sun.ambient,intensity:sun.intensity},
  };

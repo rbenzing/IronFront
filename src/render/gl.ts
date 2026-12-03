@@ -96,16 +96,17 @@ export function createGlRenderer(gl:WebGL2RenderingContext,terrain:Float32Array)
    gl.uniformMatrix4fv(lightMatrixLoc,false,plan.lightMatrix);gl.uniform1i(shadowMapLoc,0);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,shadowDummy);
    gl.bindFramebuffer(gl.FRAMEBUFFER,shadowFramebuffer);gl.viewport(0,0,SHADOW_SIZE,SHADOW_SIZE);gl.clear(gl.DEPTH_BUFFER_BIT);
    gl.uniform1i(shadowPassLoc,1);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,2);
-   drawScene(plan,plan.casterVertices);
+   drawScene(plan,0);
    gl.disable(gl.POLYGON_OFFSET_FILL);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,width,height);
 
    // Colour pass.
    gl.uniform1i(shadowPassLoc,0);gl.bindTexture(gl.TEXTURE_2D,shadowTexture);
    drawScene(plan,plan.sceneVertices);
 
-   // Transparent particles and rain, depth-tested against the opaque scene.
+   // Transparent selection markers, particles and rain, depth-tested against the opaque scene.
    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.uniform1i(unlitLoc,1);
    bind(dynamicBuffer);
+   if(plan.selection.count>0)drawRange(plan.selection);
    for(let k=0;k<PARTICLE_KINDS.length;k++)if(plan.particleRanges[k].count>0)drawRange(plan.particleRanges[k]);
    if(plan.rain.count>0)drawRange(plan.rain);
    gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1f(opacityLoc,1);
